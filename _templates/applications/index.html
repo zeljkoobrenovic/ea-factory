@@ -1,0 +1,238 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Application Architecture (${architecture_name})</title>
+    ${breadcrumbs_style}
+    ${tokens_style}
+    ${tabs_style}
+    ${ea_style}
+    <style>
+        .landscape { display: grid; grid-template-columns: repeat(auto-fill, minmax(330px, 1fr)); gap: 12px; }
+        .domain { border: 1px solid var(--group-border); border-radius: var(--radius); background: var(--surface); padding: 10px 12px 12px; }
+        .domain h3 { margin: 0 0 2px; font-size: 15.5px; }
+        .domain .d { font-size: 12px; color: var(--muted); margin-bottom: 8px; line-height: 1.4; }
+        .apps { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 6px; }
+        .app {
+            display: block; border-radius: 9px; padding: 7px 9px; min-height: 54px; font-size: 12.5px; line-height: 1.25;
+            background: #fff; border: 1px solid var(--line); border-left: 5px solid var(--c); position: relative;
+            transition: transform 0.12s ease, box-shadow 0.12s ease;
+        }
+        .app:hover { transform: translateY(-1px); box-shadow: var(--shadow-hover); }
+        .app .n { font-weight: 500; }
+        .app .v { font-size: 10.5px; color: var(--muted); margin-top: 3px; }
+        .app.retired { opacity: 0.5; text-decoration: line-through; }
+        .app.planned { border-style: dashed; border-left-style: solid; }
+        .quad-wrap { display: grid; grid-template-columns: minmax(0, 760px) minmax(260px, 1fr); gap: 20px; align-items: start; }
+        @media (max-width: 1100px) { .quad-wrap { grid-template-columns: 1fr; } }
+        svg.chart { width: 100%; height: auto; background: #fff; border: 1px solid var(--line); border-radius: var(--radius); }
+        svg.chart text { font-family: Ubuntu, Arial, sans-serif; }
+        svg.chart a circle:hover { stroke: #0f172a; stroke-width: 2.5; }
+        .graph-wrap { display: grid; grid-template-columns: minmax(0, 860px) minmax(280px, 1fr); gap: 20px; align-items: start; }
+        @media (max-width: 1200px) { .graph-wrap { grid-template-columns: 1fr; } }
+        #graph .edge { transition: opacity 0.15s; }
+        #graph.focus .edge { opacity: 0.06; }
+        #graph.focus .edge.lit { opacity: 0.95; stroke-width: 2.4; }
+        #graph.focus .gnode { opacity: 0.25; }
+        #graph.focus .gnode.lit { opacity: 1; }
+        #graphInfo { position: sticky; top: 60px; }
+    </style>
+</head>
+<body>
+<div class="ea-nav" id="ea-nav"></div>
+<div class="ea-page">
+    <div id="breadcrumbs"></div>
+    <header class="ea-hero" id="hero"></header>
+    <div class="tab">
+        <button class="tablinks" id="tab_landscape" onclick="openTab('landscape')">Landscape</button>
+        <button class="tablinks" id="tab_time" onclick="openTab('time')">TIME Assessment</button>
+        <button class="tablinks" id="tab_integrations" onclick="openTab('integrations')">Integrations</button>
+        <button class="tablinks" id="tab_catalogue" onclick="openTab('catalogue')">Catalogue</button>
+    </div>
+    <div class="tabcontent" id="tab_content_landscape">
+        <div class="toolbar"><label>Colour by</label><div class="segmented" id="lens"></div>
+            <label><input type="checkbox" id="hideRetired" checked> hide retired</label></div>
+        <div id="lensLegend"></div>
+        <div class="landscape" id="landscape"></div>
+    </div>
+    <div class="tabcontent" id="tab_content_time">
+        <p class="lead">Gartner-style TIME assessment. Business fit (functional value to the capabilities served) against technical fit (architecture, supportability, cost to run). Dot colour is the declared disposition; dot size reflects the number of supported capabilities.</p>
+        <div class="quad-wrap"><div id="quadrant"></div><div id="timeSummary"></div></div>
+    </div>
+    <div class="tabcontent" id="tab_content_integrations">
+        <div class="toolbar"><label>Pattern</label><div class="segmented" id="patternSeg"></div></div>
+        <div class="graph-wrap"><div id="graphBox"></div><div id="graphInfo" class="card"><p class="muted">Hover an application to see its integrations. Select it to open its element page.</p></div></div>
+        <div class="section-title">Interface catalogue</div>
+        <div id="interfaces"></div>
+    </div>
+    <div class="tabcontent" id="tab_content_catalogue"><div id="catalogue"></div></div>
+    <div id="footer"></div>
+</div>
+<script src="../repository.js"></script>
+${breadcrumbs_script}
+${tabs_script}
+${ea_script}
+<script>
+    EA.renderNav('applications');
+    const apps = EA.ofType('application');
+    const interfaces = EA.ofType('interface');
+    const domains = EA.source('applications/applications.json').domains || [];
+    const live = apps.filter(a => a.props.lifecycle !== 'retired');
+    EA.setText('hero', EA.hero({section: 'applications', title: 'Application Architecture', stats: [
+        [live.length, 'applications'], [domains.length, 'domains'], [interfaces.length, 'interfaces'], [apps.filter(a => ['migrate', 'eliminate'].includes(a.props.time)).length, 'to migrate / eliminate']]}));
+
+    // ---------- landscape ----------
+    const LENSES = {time: 'TIME', lifecycle: 'Lifecycle', criticality: 'Criticality', kind: 'Sourcing'};
+    let lens = 'time';
+    EA.setText('lens', Object.entries(LENSES).map(([k, v]) => `<button data-k="${k}" class="${k === lens ? 'on' : ''}">${v}</button>`).join(''));
+    document.getElementById('lens').addEventListener('click', event => {
+        const b = event.target.closest('button');
+        if (!b) return;
+        lens = b.dataset.k;
+        document.querySelectorAll('#lens button').forEach(x => x.classList.toggle('on', x === b));
+        drawLandscape();
+    });
+    document.getElementById('hideRetired').addEventListener('change', drawLandscape);
+    function drawLandscape() {
+        const hide = document.getElementById('hideRetired').checked;
+        EA.setText('lensLegend', EA.legend(lens));
+        EA.setText('landscape', domains.map(d => {
+            const list = (d.applications || []).filter(a => !(hide && a.lifecycle === 'retired'));
+            return `<section class="domain"><h3>${EA.mediaIcon(d.id)} ${EA.esc(d.name)} <span class="muted small">${list.length}</span></h3><div class="d">${EA.esc(d.description || '')}</div><div class="apps">` +
+                list.map(a => `<a class="app ${EA.esc(a.lifecycle || '')}" href="${EA.url(a.id)}" style="--c:${EA.color(lens, a[lens])}" title="${EA.esc((a.description || '') + ' [' + (a[lens] || '–') + ']')}">` +
+                    `<div class="n">${EA.esc(a.name)}</div><div class="v">${EA.esc([a.vendor, a[lens]].filter(Boolean).join(' · '))}</div></a>`).join('') + '</div></section>';
+        }).join('') || '<div class="empty-note">No applications yet. Author <code>applications/applications.json</code>.</div>');
+    }
+    drawLandscape();
+
+    // ---------- TIME quadrant ----------
+    (function drawQuadrant() {
+        const W = 760, H = 600, P = 60;
+        const x = v => P + (v - 0.5) / 5 * (W - 2 * P), y = v => H - P - (v - 0.5) / 5 * (H - 2 * P);
+        const midX = x(3), midY = y(3);
+        let s = `<svg class="chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="TIME quadrant">`;
+        const quads = [['Migrate', P, P, '#2563eb', 'high business fit, low technical fit'], ['Invest', midX, P, '#16a34a', 'high business fit, high technical fit'],
+            ['Eliminate', P, midY, '#dc2626', 'low business fit, low technical fit'], ['Tolerate', midX, midY, '#d97706', 'low business fit, high technical fit']];
+        quads.forEach(([name, qx, qy, c, d]) => {
+            s += `<rect x="${qx}" y="${qy}" width="${midX - P}" height="${midY - P}" fill="${c}" opacity="0.06"/>`;
+            s += `<text x="${qx + 12}" y="${qy + 24}" font-size="18" font-weight="700" fill="${c}" opacity="0.8">${name}</text><text x="${qx + 12}" y="${qy + 40}" font-size="10.5" fill="#64748b">${d}</text>`;
+        });
+        s += `<line x1="${midX}" y1="${P}" x2="${midX}" y2="${H - P}" stroke="#cbd5e1"/><line x1="${P}" y1="${midY}" x2="${W - P}" y2="${midY}" stroke="#cbd5e1"/>`;
+        s += `<rect x="${P}" y="${P}" width="${W - 2 * P}" height="${H - 2 * P}" fill="none" stroke="#cbd5e1"/>`;
+        [1, 2, 3, 4, 5].forEach(v => {
+            s += `<text x="${x(v)}" y="${H - P + 18}" font-size="11" text-anchor="middle" fill="#64748b">${v}</text><text x="${P - 12}" y="${y(v) + 4}" font-size="11" text-anchor="end" fill="#64748b">${v}</text>`;
+        });
+        s += `<text x="${W / 2}" y="${H - 14}" font-size="12.5" text-anchor="middle" fill="#334155">Technical fit →</text><text x="18" y="${H / 2}" font-size="12.5" text-anchor="middle" fill="#334155" transform="rotate(-90 18 ${H / 2})">Business fit →</text>`;
+        const seen = {};
+        live.filter(a => a.props.businessFit && a.props.technicalFit).forEach(a => {
+            const key = a.props.businessFit + ':' + a.props.technicalFit;
+            const n = seen[key] = (seen[key] || 0) + 1;
+            const angle = n * 2.4, radius = n > 1 ? 9 + Math.sqrt(n) * 7 : 0;
+            const cx = x(a.props.technicalFit) + Math.cos(angle) * radius, cy = y(a.props.businessFit) + Math.sin(angle) * radius;
+            const r = 5 + Math.min(6, EA.targets(a.id, 'serves').length);
+            s += `<a href="${EA.url(a.id)}"><title>${EA.esc(a.name)} · business ${a.props.businessFit} · technical ${a.props.technicalFit} · ${a.props.time}</title><circle cx="${cx.toFixed(1)}" cy="${cy.toFixed(1)}" r="${r}" fill="${EA.color('time', a.props.time)}" fill-opacity="0.85" stroke="#fff" stroke-width="1.5"/></a>`;
+        });
+        EA.setText('quadrant', s + '</svg>');
+        const counts = EA.mm.vocabularies.time.map(t => [t, live.filter(a => a.props.time === t)]);
+        const mismatch = live.filter(a => {
+            if (!a.props.businessFit || !a.props.technicalFit) return false;
+            const expected = a.props.businessFit >= 3 ? (a.props.technicalFit >= 3 ? 'invest' : 'migrate') : (a.props.technicalFit >= 3 ? 'tolerate' : 'eliminate');
+            return expected !== a.props.time;
+        });
+        EA.setText('timeSummary', counts.map(([t, list]) => `<div class="card" style="margin-bottom:10px;border-left:5px solid ${EA.color('time', t)}"><h3 style="text-transform:capitalize">${t} <span class="muted">${list.length}</span></h3>${EA.chips(list.map(a => a.id))}</div>`).join('') +
+            (mismatch.length ? `<div class="card"><h3>Disposition differs from quadrant</h3><p>Declared TIME deliberately overrides the scores for these applications; confirm the rationale.</p>${EA.chips(mismatch.map(a => a.id))}</div>` : ''));
+    })();
+
+    // ---------- integration graph ----------
+    const PATTERN_COLORS = {api: '#2563eb', event: '#7c3aed', batch: '#d97706', file: '#78716c', database: '#dc2626', manual: '#94a3b8'};
+    let pattern = 'all';
+    const patterns = ['all', ...EA.mm.vocabularies.interfacePattern.filter(p => interfaces.some(i => i.props.pattern === p))];
+    EA.setText('patternSeg', patterns.map(p => `<button data-p="${p}" class="${p === pattern ? 'on' : ''}" style="${p !== 'all' ? 'color:' + PATTERN_COLORS[p] : ''}">${p} ${p === 'all' ? interfaces.length : interfaces.filter(i => i.props.pattern === p).length}</button>`).join(''));
+    document.getElementById('patternSeg').addEventListener('click', event => {
+        const b = event.target.closest('button');
+        if (!b) return;
+        pattern = b.dataset.p;
+        document.querySelectorAll('#patternSeg button').forEach(x => x.classList.toggle('on', x === b));
+        drawGraph();
+    });
+    function drawGraph() {
+        const list = interfaces.filter(i => pattern === 'all' || i.props.pattern === pattern);
+        const endpoints = i => [EA.sources(i.id, 'sends')[0], EA.targets(i.id, 'delivers-to')[0]];
+        const used = new Set(list.flatMap(endpoints));
+        const ordered = domains.flatMap(d => d.applications.map(a => a.id)).filter(id => used.has(id));
+        const S = 900, C = S / 2, R = S / 2 - 185;
+        const pos = {};
+        ordered.forEach((id, i) => {
+            const a = (i / ordered.length) * Math.PI * 2 - Math.PI / 2;
+            pos[id] = {x: C + Math.cos(a) * R, y: C + Math.sin(a) * R, a};
+        });
+        let s = `<svg class="chart" id="graph" viewBox="0 0 ${S} ${S}" role="img" aria-label="Integration graph"><defs>` +
+            Object.entries(PATTERN_COLORS).map(([p, c]) => `<marker id="m-${p}" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0L10 5L0 10z" fill="${c}"/></marker>`).join('') + '</defs>';
+        list.forEach(i => {
+            const [from, to] = endpoints(i);
+            if (!pos[from] || !pos[to]) return;
+            const p1 = pos[from], p2 = pos[to];
+            const c = PATTERN_COLORS[i.props.pattern] || '#94a3b8';
+            s += `<path class="edge" data-from="${from}" data-to="${to}" d="M${p1.x.toFixed(1)} ${p1.y.toFixed(1)} Q ${C} ${C} ${p2.x.toFixed(1)} ${p2.y.toFixed(1)}" fill="none" stroke="${c}" stroke-width="1.4" opacity="0.55" marker-end="url(#m-${i.props.pattern})"><title>${EA.esc(i.name)} (${EA.esc(i.props.pattern)})</title></path>`;
+        });
+        ordered.forEach(id => {
+            const p = pos[id];
+            const deg = p.a * 180 / Math.PI;
+            const flip = deg > 90 || deg < -90;
+            const lx = p.x + Math.cos(p.a) * 12, ly = p.y + Math.sin(p.a) * 12;
+            s += `<a class="gnode" data-id="${id}" href="${EA.url(id)}"><circle cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="6" fill="${EA.color('time', EA.prop(id, 'time'))}" stroke="#fff" stroke-width="1.5"/>` +
+                `<text x="${lx.toFixed(1)}" y="${ly.toFixed(1)}" font-size="11" fill="#1f2430" dominant-baseline="middle" text-anchor="${flip ? 'end' : 'start'}" transform="rotate(${flip ? deg + 180 : deg} ${lx.toFixed(1)} ${ly.toFixed(1)})">${EA.esc(EA.el(id).name.length > 30 ? EA.el(id).name.slice(0, 29) + '…' : EA.el(id).name)}</text></a>`;
+        });
+        EA.setText('graphBox', s + '</svg>' + '<div class="legend">' + Object.entries(PATTERN_COLORS).map(([p, c]) => `<span><i style="background:${c}"></i>${p}</span>`).join('') + '<span>· node colour = TIME</span></div>');
+        const graph = document.getElementById('graph');
+        graph.addEventListener('mouseover', event => {
+            const node = event.target.closest('.gnode');
+            if (!node) return;
+            const id = node.dataset.id;
+            graph.classList.add('focus');
+            const lit = new Set([id]);
+            graph.querySelectorAll('.edge').forEach(edge => {
+                const on = edge.dataset.from === id || edge.dataset.to === id;
+                edge.classList.toggle('lit', on);
+                if (on) { lit.add(edge.dataset.from); lit.add(edge.dataset.to); }
+            });
+            graph.querySelectorAll('.gnode').forEach(n => n.classList.toggle('lit', lit.has(n.dataset.id)));
+            const outs = list.filter(i => EA.sources(i.id, 'sends')[0] === id), ins = list.filter(i => EA.targets(i.id, 'delivers-to')[0] === id);
+            EA.setText('graphInfo', `<h3>${EA.link(id)}</h3><p>${EA.esc(EA.el(id).description || '')}</p>` +
+                `<div class="small muted">Sends (${outs.length})</div>${outs.map(i => `<div class="small">${EA.link(i.id)} → ${EA.chip(EA.targets(i.id, 'delivers-to')[0])}</div>`).join('') || '<div class="small muted">none</div>'}` +
+                `<div class="small muted" style="margin-top:8px">Receives (${ins.length})</div>${ins.map(i => `<div class="small">${EA.chip(EA.sources(i.id, 'sends')[0])} → ${EA.link(i.id)}</div>`).join('') || '<div class="small muted">none</div>'}`);
+        });
+        graph.addEventListener('mouseleave', () => graph.classList.remove('focus'));
+    }
+    drawGraph();
+    EA.table('interfaces', [
+        {label: 'Interface', value: i => i.name, html: i => EA.link(i.id)},
+        {label: 'From', value: i => (EA.el(EA.sources(i.id, 'sends')[0]) || {}).name || '', html: i => EA.chips(EA.sources(i.id, 'sends'))},
+        {label: 'To', value: i => (EA.el(EA.targets(i.id, 'delivers-to')[0]) || {}).name || '', html: i => EA.chips(EA.targets(i.id, 'delivers-to'))},
+        {label: 'Pattern', value: i => i.props.pattern || '', html: i => `<span class="pill" style="--pill:${PATTERN_COLORS[i.props.pattern] || '#64748b'}">${EA.esc(i.props.pattern)}</span>`},
+        {label: 'Protocol', value: i => i.props.protocol || ''},
+        {label: 'Frequency', value: i => i.props.frequency || ''},
+        {label: 'Data', value: i => EA.targets(i.id, 'carries').length, html: i => EA.chips(EA.targets(i.id, 'carries'))},
+        {label: 'Via', value: i => (EA.el(EA.targets(i.id, 'implemented-with')[0]) || {}).name || '', html: i => EA.chips(EA.targets(i.id, 'implemented-with'))},
+    ], interfaces, {noun: 'interfaces'});
+
+    // ---------- catalogue ----------
+    EA.table('catalogue', [
+        {label: 'Application', value: a => a.name, html: a => EA.link(a.id) + `<div class="small muted">${EA.esc(a.description || '')}</div>`, width: '26%'},
+        {label: 'Domain', value: a => a.group},
+        {label: 'Vendor', value: a => [a.props.vendor, a.props.product].filter(Boolean).join(' '), html: a => EA.esc(a.props.vendor || '') + (a.props.product ? `<div class="small muted">${EA.esc(a.props.product)}</div>` : '')},
+        {label: 'Sourcing', value: a => a.props.kind || '', html: a => EA.pill('kind', a.props.kind)},
+        {label: 'Lifecycle', value: a => EA.mm.vocabularies.lifecycle.indexOf(a.props.lifecycle), html: a => EA.pill('lifecycle', a.props.lifecycle)},
+        {label: 'TIME', value: a => EA.mm.vocabularies.time.indexOf(a.props.time), html: a => EA.pill('time', a.props.time)},
+        {label: 'Criticality', value: a => EA.mm.vocabularies.criticality.indexOf(a.props.criticality), html: a => EA.pill('criticality', a.props.criticality)},
+        {label: 'Biz / tech fit', value: a => (a.props.businessFit || 0) * 10 + (a.props.technicalFit || 0), html: a => `${a.props.businessFit || '–'} / ${a.props.technicalFit || '–'}`},
+        {label: 'Owner', value: a => (EA.el(a.props.ownerId) || {}).name || '', html: a => a.props.ownerId ? EA.chip(a.props.ownerId) : ''},
+        {label: 'Capabilities', value: a => EA.targets(a.id, 'serves').length, html: a => EA.targets(a.id, 'serves').length},
+        {label: 'Cost', value: a => ['S', 'M', 'L', 'XL'].indexOf(a.props.costBand), html: a => EA.esc(a.props.costBand || '')},
+    ], apps, {noun: 'applications', text: a => a.description});
+    EA.setText('footer', EA.footer());
+    initTab('landscape');
+</script>
+</body>
+</html>

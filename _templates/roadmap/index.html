@@ -1,0 +1,195 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Roadmap (${architecture_name})</title>
+    ${breadcrumbs_style}
+    ${tokens_style}
+    ${tabs_style}
+    ${ea_style}
+    <style>
+        svg.chart { width: 100%; height: auto; background: #fff; border: 1px solid var(--line); border-radius: var(--radius); }
+        svg.chart text { font-family: Ubuntu, Arial, sans-serif; }
+        svg.chart a rect.bar:hover { stroke: #0f172a; stroke-width: 1.5; }
+        #gantt.focus .bar-g { opacity: 0.25; }
+        #gantt.focus .bar-g.lit { opacity: 1; }
+        #gantt .dep { opacity: 0; transition: opacity 0.15s; }
+        #gantt.focus .dep.lit { opacity: 0.9; }
+        .plateaus { display: grid; grid-template-columns: repeat(auto-fit, minmax(270px, 1fr)); gap: 12px; }
+        .plateau { border: 1px solid var(--group-border); border-top: 6px solid var(--pill); border-radius: var(--radius); background: #fff; padding: 12px 14px; }
+        .plateau h3 { margin: 4px 0; font-size: 17px; }
+        .plateau-img { display: block; margin: -2px -4px 10px; }
+        .plateau-img img { width: 100%; height: auto; display: block; border: 1px solid var(--line); border-radius: var(--radius-sm); background: #fff; }
+        .plateau .date { font-size: 12px; color: var(--muted); }
+        .plateau .delta { margin: 8px 0; font-size: 12.5px; }
+        .plateau .delta b { display: inline-block; min-width: 26px; }
+        .plateau .add { color: #15803d; }
+        .plateau .del { color: #b91c1c; }
+        .plateau details summary { cursor: pointer; font-size: 12.5px; color: var(--accent-ink); margin-top: 8px; }
+        .wp { border-left: 5px solid var(--pill); }
+        .wp .dates { font-size: 12px; color: var(--muted); }
+        .wp .row { margin-top: 6px; font-size: 12.5px; }
+        .wp .row .label { color: var(--muted); margin-right: 4px; }
+        .arrow { color: var(--muted); padding: 0 4px; }
+    </style>
+</head>
+<body>
+<div class="ea-nav" id="ea-nav"></div>
+<div class="ea-page">
+    <div id="breadcrumbs"></div>
+    <header class="ea-hero" id="hero"></header>
+    <div class="tab">
+        <button class="tablinks" id="tab_roadmap" onclick="openTab('roadmap')">Roadmap</button>
+        <button class="tablinks" id="tab_transitions" onclick="openTab('transitions')">Transition Architectures</button>
+        <button class="tablinks" id="tab_gaps" onclick="openTab('gaps')">Gap Analysis</button>
+        <button class="tablinks" id="tab_work-packages" onclick="openTab('work-packages')">Work Packages</button>
+    </div>
+    <div class="tabcontent" id="tab_content_roadmap">
+        <p class="lead">Work packages by programme, coloured by status, against the plateaus (transition architectures) they deliver. Hover a bar to show its dependencies.</p>
+        <div id="statusLegend"></div>
+        <div id="ganttBox"></div>
+    </div>
+    <div class="tabcontent" id="tab_content_transitions">
+        <p class="lead">Each plateau is a stable architecture state. Application counts are derived from each application's <code>introducedIn</code> and <code>retiredIn</code> plateaus.</p>
+        <div class="plateaus" id="plateaus"></div>
+    </div>
+    <div class="tabcontent" id="tab_content_gaps">
+        <p class="lead">Consolidated gaps between baseline and target, by architecture domain, and the work packages that resolve them.</p>
+        <div id="gapLegend"></div>
+        <div id="gaps"></div>
+    </div>
+    <div class="tabcontent" id="tab_content_work-packages">
+        <div class="grid" style="--min: 380px" id="wps"></div>
+    </div>
+    <div id="footer"></div>
+</div>
+<script src="../repository.js"></script>
+${breadcrumbs_script}
+${tabs_script}
+${ea_script}
+<script>
+    EA.renderNav('roadmap');
+    const plateaus = EA.ofType('plateau').sort((a, b) => String(a.props.date).localeCompare(String(b.props.date)));
+    const gaps = EA.ofType('gap');
+    const wps = EA.ofType('work-package');
+    const programmes = [...new Set(wps.map(w => w.props.programme || 'Unassigned'))];
+    EA.setText('hero', EA.hero({section: 'roadmap', title: 'Roadmap & Migration', stats: [
+        [gaps.length, 'gaps'], [wps.length, 'work packages'], [programmes.length, 'programmes'], [plateaus.length, 'plateaus']]}));
+    EA.setText('statusLegend', EA.legend('workPackageStatus'));
+
+    // ---------- gantt ----------
+    const month = d => { const [y, m] = String(d || '').split('-').map(Number); return y * 12 + ((m || 1) - 1); };
+    (function drawGantt() {
+        const dated = wps.filter(w => w.props.start && w.props.end);
+        if (!dated.length) { EA.setText('ganttBox', '<div class="empty-note">No dated work packages yet.</div>'); return; }
+        const all = [...dated.flatMap(w => [month(w.props.start), month(w.props.end)]), ...plateaus.map(p => month(p.props.date))];
+        const m0 = Math.floor(Math.min(...all) / 12) * 12, m1 = Math.ceil((Math.max(...all) + 1) / 12) * 12;
+        const W = 1400, L = 300, top = 54, rowH = 26, groupH = 28;
+        const x = m => L + (m - m0) / (m1 - m0) * (W - L - 20);
+        const rows = [];
+        programmes.forEach(p => {
+            rows.push({group: p});
+            dated.filter(w => (w.props.programme || 'Unassigned') === p).sort((a, b) => month(a.props.start) - month(b.props.start)).forEach(w => rows.push({wp: w}));
+        });
+        let y = top;
+        const pos = {};
+        rows.forEach(r => { r.y = y; if (r.wp) pos[r.wp.id] = r; y += r.group ? groupH : rowH; });
+        const H = y + 20;
+        let s = `<svg class="chart" id="gantt" viewBox="0 0 ${W} ${H}" role="img" aria-label="Architecture roadmap">`;
+        s += `<defs><marker id="dep" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0L10 5L0 10z" fill="#0f172a"/></marker></defs>`;
+        for (let m = m0; m <= m1; m += 3) {
+            const isYear = m % 12 === 0;
+            s += `<line x1="${x(m)}" y1="${top - 10}" x2="${x(m)}" y2="${H - 10}" stroke="${isYear ? '#cbd5e1' : '#f1f5f9'}"/>`;
+            if (isYear && m < m1) s += `<text x="${x(m) + 4}" y="${top - 30}" font-size="13" font-weight="700" fill="#334155">${Math.floor(m / 12)}</text>`;
+            if (m < m1) s += `<text x="${x(m) + 4}" y="${top - 14}" font-size="10" fill="#94a3b8">Q${(m % 12) / 3 + 1}</text>`;
+        }
+        rows.filter(r => r.group).forEach(r => {
+            s += `<rect x="0" y="${r.y}" width="${W}" height="${groupH}" fill="#fdf2f8"/><text x="10" y="${r.y + 18}" font-size="13" font-weight="700" fill="#9d174d">${EA.esc(r.group)}</text>`;
+        });
+        plateaus.forEach(p => {
+            const px = x(month(p.props.date) + 1);
+            s += `<line x1="${px}" y1="${top - 6}" x2="${px}" y2="${H - 10}" stroke="${EA.color('plateauKind', p.props.kind)}" stroke-width="2" stroke-dasharray="5 4"/>`;
+            s += `<a href="${EA.url(p.id)}"><rect x="${px - 6}" y="${top - 12}" width="12" height="12" transform="rotate(45 ${px} ${top - 6})" fill="${EA.color('plateauKind', p.props.kind)}"/><title>${EA.esc(p.name)} (${EA.esc(p.props.date)})</title></a>`;
+        });
+        dated.forEach(w => (EA.targets(w.id, 'depends-on') || []).forEach(dep => {
+            const a = pos[dep], b = pos[w.id];
+            if (!a || !b) return;
+            const ax = x(month(a.wp.props.end) + 1), ay = a.y + rowH / 2, bx = x(month(w.props.start)), by = b.y + rowH / 2;
+            s += `<path class="dep" data-a="${dep}" data-b="${w.id}" d="M${ax} ${ay} C ${ax + 30} ${ay}, ${bx - 30} ${by}, ${bx} ${by}" fill="none" stroke="#0f172a" stroke-width="1.4" marker-end="url(#dep)"/>`;
+        }));
+        rows.filter(r => r.wp).forEach(r => {
+            const w = r.wp, x1 = x(month(w.props.start)), x2 = x(month(w.props.end) + 1);
+            const c = EA.color('workPackageStatus', w.props.status);
+            s += `<g class="bar-g" data-id="${w.id}"><text x="14" y="${r.y + 17}" font-size="12" fill="#1f2430">${EA.esc(w.name.length > 42 ? w.name.slice(0, 41) + '…' : w.name)}</text>` +
+                `<a href="${EA.url(w.id)}"><rect class="bar" x="${x1}" y="${r.y + 5}" width="${Math.max(6, x2 - x1)}" height="${rowH - 10}" rx="5" fill="${c}" fill-opacity="0.85"/>` +
+                `<title>${EA.esc(w.name)}: ${EA.esc(w.props.start)} → ${EA.esc(w.props.end)} (${EA.esc(w.props.status)}${w.props.budgetBand ? ', budget ' + EA.esc(w.props.budgetBand) : ''})</title></a>` +
+                (w.props.budgetBand ? `<text x="${x2 + 5}" y="${r.y + 17}" font-size="10" fill="#94a3b8">${EA.esc(w.props.budgetBand)}</text>` : '') + '</g>';
+        });
+        EA.setText('ganttBox', s + '</svg>' + `<div class="legend">${plateaus.map(p => `<span><i style="background:${EA.color('plateauKind', p.props.kind)};transform:rotate(45deg)"></i>${EA.esc(p.name)} · ${EA.esc(p.props.date)}</span>`).join('')}</div>`);
+        const gantt = document.getElementById('gantt');
+        gantt.addEventListener('mouseover', event => {
+            const g = event.target.closest('.bar-g');
+            if (!g) return;
+            const id = g.dataset.id;
+            const lit = new Set([id, ...EA.targets(id, 'depends-on'), ...EA.sources(id, 'depends-on')]);
+            gantt.classList.add('focus');
+            gantt.querySelectorAll('.bar-g').forEach(b => b.classList.toggle('lit', lit.has(b.dataset.id)));
+            gantt.querySelectorAll('.dep').forEach(d => d.classList.toggle('lit', d.dataset.a === id || d.dataset.b === id));
+        });
+        gantt.addEventListener('mouseleave', () => gantt.classList.remove('focus'));
+    })();
+
+    // ---------- transition architectures ----------
+    const order = Object.fromEntries(plateaus.map((p, i) => [p.id, i]));
+    const apps = EA.ofType('application');
+    function activeAt(app, i) {
+        const intro = app.props.introducedIn ? order[app.props.introducedIn] : (app.props.lifecycle === 'planned' ? plateaus.length - 1 : 0);
+        const retired = app.props.retiredIn ? order[app.props.retiredIn] : (app.props.lifecycle === 'retired' ? -1 : Infinity);
+        return intro <= i && i < retired;
+    }
+    EA.setText('plateaus', plateaus.map((p, i) => {
+        const active = apps.filter(a => activeAt(a, i));
+        const added = apps.filter(a => activeAt(a, i) && (i === 0 ? false : !activeAt(a, i - 1)));
+        const removed = apps.filter(a => i > 0 && activeAt(a, i - 1) && !activeAt(a, i));
+        const delivering = EA.sources(p.id, 'delivers');
+        const picture = EA.MEDIA.plateaus[p.id];
+        return `<div class="plateau" style="--pill:${EA.color('plateauKind', p.props.kind)}">` +
+            (picture ? `<a class="plateau-img" href="${EA.esc(EA.mediaSrc(picture))}" target="_blank" rel="noopener" title="Open the full picture"><img src="${EA.esc(EA.mediaSrc(picture))}" alt="${EA.esc(picture.alt)}" loading="lazy"></a>` : '') +
+            `${EA.pill('plateauKind', p.props.kind)}<h3>${EA.link(p.id)}</h3><div class="date">${EA.esc(p.props.date)}</div>` +
+            `<p class="small" style="color:var(--ink-soft)">${EA.esc(p.description || '')}</p>` +
+            ((p.props.highlights || []).length ? `<ul class="plain">${p.props.highlights.map(h => `<li>${EA.esc(h)}</li>`).join('')}</ul>` : '') +
+            `<div class="delta"><b>${active.length}</b> live applications` + (i ? ` · <span class="add">+${added.length}</span> <span class="del">−${removed.length}</span>` : '') + '</div>' +
+            (added.length ? `<div class="small add">Introduced</div>${EA.chips(added.map(a => a.id))}` : '') +
+            (removed.length ? `<div class="small del" style="margin-top:6px">Retired</div>${EA.chips(removed.map(a => a.id))}` : '') +
+            (delivering.length ? `<div class="small muted" style="margin-top:8px">Delivered by</div>${EA.chips(delivering)}` : '') +
+            `<details><summary>All live applications</summary>${EA.chips(active.map(a => a.id))}</details></div>`;
+    }).join('') || '<div class="empty-note">No plateaus yet.</div>');
+
+    // ---------- gaps ----------
+    EA.setText('gapLegend', EA.legend('gapKind'));
+    EA.table('gaps', [
+        {label: 'Gap', value: g => g.name, html: g => EA.link(g.id) + `<div class="small muted">${EA.esc(g.description || '')}</div>`, width: '24%'},
+        {label: 'Domain', value: g => g.props.domain || '', html: g => `<span class="pill" style="--pill:${(EA.layers[g.props.domain] || {}).color || '#64748b'}">${EA.esc((EA.layers[g.props.domain] || {}).name || g.props.domain || '')}</span>`},
+        {label: 'Kind', value: g => g.props.kind || '', html: g => EA.pill('gapKind', g.props.kind)},
+        {label: 'Baseline → target', value: g => (g.props.baseline || '') + ' ' + (g.props.target || ''), html: g => `${EA.esc(g.props.baseline || '–')}<span class="arrow">→</span><b>${EA.esc(g.props.target || '–')}</b>`, width: '30%'},
+        {label: 'Concerns', value: g => EA.targets(g.id, 'concerns').length, html: g => EA.chips(EA.targets(g.id, 'concerns'))},
+        {label: 'Resolved by', value: g => EA.sources(g.id, 'resolves').length, html: g => EA.sources(g.id, 'resolves').length ? EA.chips(EA.sources(g.id, 'resolves')) : '<span class="pill" style="--pill:#dc2626">unresolved</span>'},
+    ], gaps, {noun: 'gaps'});
+
+    // ---------- work packages ----------
+    EA.setText('wps', programmes.map(p => wps.filter(w => (w.props.programme || 'Unassigned') === p).map(w => {
+        const row = (label, ids) => ids.length ? `<div class="row"><span class="label">${label}</span>${EA.chips(ids)}</div>` : '';
+        return `<div class="card wp" style="--pill:${EA.color('workPackageStatus', w.props.status)}"><div class="small muted">${EA.esc(p)}</div><h3>${EA.link(w.id)}</h3>` +
+            `<div class="dates">${EA.esc(w.props.start || '?')} → ${EA.esc(w.props.end || '?')} · ${EA.pill('workPackageStatus', w.props.status)} ${w.props.budgetBand ? EA.pill('budgetBand', w.props.budgetBand, 'budget ' + w.props.budgetBand) : ''}</div>` +
+            `<p>${EA.esc(w.description || '')}</p>` +
+            ((w.props.deliverables || []).length ? `<ul class="plain">${w.props.deliverables.map(d => `<li>${EA.esc(d)}</li>`).join('')}</ul>` : '') +
+            row('Sponsor', EA.sources(w.id, 'sponsors')) + row('Objectives', EA.targets(w.id, 'contributes-to')) + row('Resolves', EA.targets(w.id, 'resolves')) +
+            row('Changes', EA.targets(w.id, 'changes')) + row('Depends on', EA.targets(w.id, 'depends-on')) + row('Delivers', EA.targets(w.id, 'delivers')) +
+            row('Mitigates', EA.targets(w.id, 'mitigates')) + '</div>';
+    }).join('')).join('') || '<div class="empty-note">No work packages yet.</div>');
+    EA.setText('footer', EA.footer());
+    initTab('roadmap');
+</script>
+</body>
+</html>

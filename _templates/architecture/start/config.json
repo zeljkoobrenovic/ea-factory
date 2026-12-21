@@ -1,0 +1,16 @@
+{
+  "id": "__ARCHITECTURE_ID__",
+  "name": "__ARCHITECTURE_NAME__",
+  "description": "__ARCHITECTURE_DESCRIPTION__",
+  "organization": {
+    "name": "",
+    "industry": "",
+    "headquarters": "",
+    "website": ""
+  },
+  "version": "0.1",
+  "status": "draft",
+  "baselineDate": "",
+  "targetDate": "",
+  "disclaimer": ""
+}

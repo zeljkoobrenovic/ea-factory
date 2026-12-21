@@ -1,0 +1,209 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Business Architecture (${architecture_name})</title>
+    ${breadcrumbs_style}
+    ${tokens_style}
+    ${tabs_style}
+    ${ea_style}
+    <style>
+        .cap-map { display: flex; flex-direction: column; gap: 12px; }
+        .cap-l1 { border: 1px dashed var(--group-border); border-radius: var(--radius-sm); background: #fff; padding: 10px 12px 12px; }
+        .cap-l1 > header { display: flex; align-items: center; gap: 10px; margin-bottom: 8px; }
+        .cap-l1 > header a { font-weight: 700; font-size: 16px; }
+        .cap-l1 > header .meta { font-size: 12px; color: var(--muted); }
+        .cap-l2s { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 8px; }
+        .cap-tile {
+            display: block; position: relative; border-radius: 10px; padding: 8px 10px 22px; min-height: 64px;
+            background: var(--tile, #fff); color: var(--tile-ink, var(--ink)); border: 1px solid rgba(0, 0, 0, 0.12);
+            transition: transform 0.12s ease, box-shadow 0.12s ease;
+        }
+        .cap-tile:hover { transform: translateY(-1px); box-shadow: var(--shadow-hover); }
+        .cap-tile .n { font-size: 13.5px; font-weight: 500; line-height: 1.25; }
+        .cap-tile .v { position: absolute; left: 10px; bottom: 5px; font-size: 11px; opacity: 0.85; }
+        .cap-tile .l3 { margin-top: 6px; display: flex; flex-wrap: wrap; gap: 3px; }
+        .cap-tile .l3 a { font-size: 10.5px; padding: 1px 6px; border-radius: 999px; background: rgba(255, 255, 255, 0.55); color: inherit; border: 1px solid rgba(0, 0, 0, 0.08); }
+        .vs { margin-bottom: 26px; }
+        .vs h3 { margin: 0 0 4px; font-size: 19px; }
+        .stages { display: flex; gap: 0; overflow-x: auto; padding-bottom: 6px; }
+        .stage { flex: 1 0 170px; min-width: 170px; }
+        .chevron {
+            background: #fce5cd; color: var(--ink); padding: 10px 26px 10px 22px; font-size: 13px; font-weight: 500; min-height: 54px;
+            display: flex; align-items: center; clip-path: polygon(0 0, calc(100% - 14px) 0, 100% 50%, calc(100% - 14px) 100%, 0 100%, 14px 50%);
+            margin-right: -8px;
+        }
+        .stage:first-child .chevron { clip-path: polygon(0 0, calc(100% - 14px) 0, 100% 50%, calc(100% - 14px) 100%, 0 100%); }
+        .stage:nth-child(even) .chevron { background: #fff2cc; }
+        .stage .caps { padding: 8px 10px 0 4px; }
+        .stage .desc { font-size: 12px; color: var(--ink-soft); padding: 6px 10px 0 4px; line-height: 1.4; }
+        .org-tree { list-style: none; padding-left: 0; margin: 0; }
+        .org-tree ul { list-style: none; padding-left: 22px; border-left: 1px dashed var(--line-strong); margin-left: 8px; }
+        .org-node { margin: 8px 0; padding: 10px 12px; border: 1px solid var(--group-border); border-radius: 10px; background: #fff; }
+        .org-node h4 { margin: 0; font-size: 15px; display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+        .org-node .owns { margin-top: 6px; font-size: 12px; }
+        .org-node .owns .label { color: var(--muted); margin-right: 4px; }
+    </style>
+</head>
+<body>
+<div class="ea-nav" id="ea-nav"></div>
+<div class="ea-page">
+    <div id="breadcrumbs"></div>
+    <header class="ea-hero" id="hero"></header>
+    <div class="tab">
+        <button class="tablinks" id="tab_capabilities" onclick="openTab('capabilities')">Capability Map</button>
+        <button class="tablinks" id="tab_value-streams" onclick="openTab('value-streams')">Value Streams</button>
+        <button class="tablinks" id="tab_organization" onclick="openTab('organization')">Organization</button>
+        <button class="tablinks" id="tab_support" onclick="openTab('support')">Capability × Application</button>
+    </div>
+    <div class="tabcontent" id="tab_content_capabilities">
+        <div class="toolbar">
+            <label>Heatmap lens</label>
+            <div class="segmented" id="lens"></div>
+        </div>
+        <div id="lensLegend"></div>
+        <div class="cap-map" id="capMap"></div>
+    </div>
+    <div class="tabcontent" id="tab_content_value-streams">
+        <p class="lead">Value streams show how stakeholders receive value end to end; each stage is enabled by business capabilities, coloured here by the selected heatmap lens.</p>
+        <div id="streams"></div>
+    </div>
+    <div class="tabcontent" id="tab_content_organization">
+        <p class="lead">Organization units and what they own: capabilities, applications, data entities and risks.</p>
+        <ul class="org-tree" id="orgTree"></ul>
+    </div>
+    <div class="tabcontent" id="tab_content_support">
+        <div id="legendTime"></div>
+        <div id="supportMatrix"></div>
+    </div>
+    <div id="footer"></div>
+</div>
+<script src="../repository.js"></script>
+${breadcrumbs_script}
+${tabs_script}
+${ea_script}
+<script>
+    EA.renderNav('business');
+    const capabilities = EA.ofType('capability');
+    const apps = EA.ofType('application');
+    const capSource = EA.source('business/capabilities.json').capabilities || [];
+    EA.setText('hero', EA.hero({section: 'business', title: 'Business Architecture', stats: [
+        [capabilities.length, 'capabilities'], [EA.ofType('value-stream').length, 'value streams'], [EA.ofType('organization-unit').length, 'org units']]}));
+
+    // Applications supporting a capability or any of its descendants.
+    function descendants(id) {
+        const out = [id];
+        EA.targets(id, 'composes').forEach(child => out.push(...descendants(child)));
+        return out;
+    }
+    const supporting = id => [...new Set(descendants(id).flatMap(c => EA.sources(c, 'serves')))];
+    const TIME_RANK = {invest: 0, tolerate: 1, migrate: 2, eliminate: 3};
+
+    const GAP = ['#d9ead3', '#fff2cc', '#fce5cd', '#f4cccc', '#ea9999'];
+    const SUPPORT = ['#f4cccc', '#e8f0fe', '#cfe2ff', '#a9c8fb', '#7fadf6'];
+    const LENSES = {
+        layer: {label: 'Plain', fill: () => ['#fff2cc', null], value: () => ''},
+        importance: {label: 'Strategic importance', fill: c => c.props.importance ? [EA.tint(EA.color('importance', c.props.importance)), null] : ['#f8fafc', null], value: c => c.props.importance || '–', legend: () => EA.legend('importance', ['high', 'medium', 'low'], {}, true)},
+        maturity: {label: 'Current maturity', fill: c => c.props.maturity ? [EA.scaleColor(c.props.maturity), null] : ['#f8fafc', null], value: c => c.props.maturity ? `maturity ${c.props.maturity}/5` : 'not assessed',
+            legend: () => '<div class="legend">' + [1, 2, 3, 4, 5].map(v => `<span><i style="background:${EA.scaleColor(v)}"></i>${v}</span>`).join('') + '<span>(1 = initial, 5 = optimized)</span></div>'},
+        gap: {label: 'Maturity gap', fill: c => {
+            const g = (c.props.targetMaturity || 0) - (c.props.maturity || 0);
+            return c.props.maturity ? [GAP[Math.max(0, Math.min(4, g))], null] : ['#f8fafc', null];
+        }, value: c => c.props.maturity ? `${c.props.maturity} → ${c.props.targetMaturity || c.props.maturity}` : 'not assessed',
+            legend: () => '<div class="legend">' + GAP.map((c, i) => `<span><i style="background:${c}"></i>gap ${i}${i === 4 ? '+' : ''}</span>`).join('') + '</div>'},
+        investment: {label: 'Investment', fill: c => c.props.investment ? [EA.tint(EA.color('investment', c.props.investment)), null] : ['#f8fafc', null], value: c => c.props.investment || '–', legend: () => EA.legend('investment', null, {}, true)},
+        support: {label: 'Application support', fill: c => {
+            const n = supporting(c.id).length;
+            return [SUPPORT[Math.min(4, n)], null];
+        }, value: c => `${supporting(c.id).length} applications`,
+            legend: () => '<div class="legend">' + SUPPORT.map((c, i) => `<span><i style="background:${c}"></i>${i}${i === 4 ? '+' : ''} apps</span>`).join('') + '<span>overlap above 2 may signal redundancy</span></div>'},
+        health: {label: 'Portfolio health', fill: c => {
+            const ranks = supporting(c.id).map(a => TIME_RANK[EA.prop(a, 'time')] ?? 1);
+            if (!ranks.length) return ['#f8fafc', null];
+            const worst = ['invest', 'tolerate', 'migrate', 'eliminate'][Math.max(...ranks)];
+            return [EA.tint(EA.color('time', worst)), null];
+        }, value: c => {
+            const counts = {};
+            supporting(c.id).forEach(a => counts[EA.prop(a, 'time')] = (counts[EA.prop(a, 'time')] || 0) + 1);
+            return Object.entries(counts).map(([k, v]) => `${v} ${k}`).join(', ') || 'unsupported';
+        }, legend: () => EA.legend('time', ['invest', 'tolerate', 'migrate', 'eliminate'], {invest: 'invest (all healthy)', tolerate: 'tolerate', migrate: 'migrate', eliminate: 'eliminate (worst supporting app)'}, true)},
+    };
+    let lens = 'maturity';
+    EA.setText('lens', Object.entries(LENSES).map(([k, v]) => `<button data-k="${k}" class="${k === lens ? 'on' : ''}">${v.label}</button>`).join(''));
+    document.getElementById('lens').addEventListener('click', event => {
+        const b = event.target.closest('button');
+        if (!b) return;
+        lens = b.dataset.k;
+        document.querySelectorAll('#lens button').forEach(x => x.classList.toggle('on', x === b));
+        drawMap();
+        drawStreams();
+    });
+    function tileStyle(id) {
+        const [bg, ink] = LENSES[lens].fill(EA.el(id));
+        return `--tile:${bg};${ink ? '--tile-ink:' + ink : ''}`;
+    }
+    function drawMap() {
+        EA.setText('lensLegend', LENSES[lens].legend ? LENSES[lens].legend() : '');
+        EA.setText('capMap', capSource.map(l1 => {
+            const e = EA.el(l1.id);
+            if (!e) return '';
+            const children = l1.children || [];
+            const tiles = (children.length ? children : [l1]).map(l2 => `<a class="cap-tile" href="${EA.url(l2.id)}" style="${tileStyle(l2.id)}" title="${EA.esc(l2.description || '')}">` +
+                `<div class="n">${EA.esc(l2.name)}</div>` +
+                ((l2.children || []).length ? `<div class="l3">${l2.children.map(l3 => `<span style="${tileStyle(l3.id)};background:var(--tile);color:var(--tile-ink,inherit);padding:1px 6px;border-radius:999px;font-size:10.5px;border:1px solid rgba(0,0,0,.08)" title="${EA.esc(l3.name + ': ' + LENSES[lens].value(EA.el(l3.id)))}">${EA.esc(l3.name)}</span>`).join('')}</div>` : '') +
+                `<div class="v">${EA.esc(LENSES[lens].value(EA.el(l2.id)))}</div></a>`).join('');
+            return `<section class="cap-l1"><header>${EA.mediaIcon(l1.id)}<a href="${EA.url(l1.id)}">${EA.esc(l1.name)}</a><span class="meta">${EA.esc(LENSES[lens].value(e))}${e.props.ownerId ? ' · owner ' + EA.esc((EA.el(e.props.ownerId) || {}).name || '') : ''}</span></header><div class="cap-l2s">${tiles}</div></section>`;
+        }).join('') || '<div class="empty-note">No capabilities yet. Author <code>business/capabilities.json</code>.</div>');
+    }
+    drawMap();
+
+    // ---------- value streams ----------
+    const streamSource = EA.source('business/value-streams.json').valueStreams || [];
+    function drawStreams() {
+        EA.setText('streams', streamSource.map(vs => `<div class="vs"><h3>${EA.link(vs.id)}</h3>` +
+            `<p class="lead" style="margin-bottom:6px">${EA.esc(vs.valueProposition || vs.description || '')}</p>` +
+            `<p class="small muted" style="margin:0 0 8px">${vs.trigger ? 'Trigger: ' + EA.esc(vs.trigger) + ' · ' : ''}For ${EA.chips(vs.stakeholderIds || [])}</p>` +
+            `<div class="stages">${(vs.stages || []).map(stage => `<div class="stage"><div class="chevron">${EA.esc(stage.name)}</div>` +
+                (stage.description ? `<div class="desc">${EA.esc(stage.description)}</div>` : '') +
+                `<div class="caps">${(stage.capabilityIds || []).map(id => `<a class="cap-tile" href="${EA.url(id)}" style="${tileStyle(id)};min-height:0;padding:5px 8px;margin-bottom:5px;font-size:12px">${EA.esc((EA.el(id) || {}).name || id)}</a>`).join('')}</div></div>`).join('')}</div></div>`).join('') ||
+            '<div class="empty-note">No value streams yet.</div>');
+    }
+    drawStreams();
+
+    // ---------- organization ----------
+    const unitSource = EA.source('business/organization.json').units || [];
+    const ownedLine = (id, type, label) => {
+        const owned = EA.targets(id, 'owns', type);
+        return owned.length ? `<div class="owns"><span class="label">${label}</span>${EA.chips(owned)}</div>` : '';
+    };
+    function unitTree(units) {
+        return units.map(u => `<li><div class="org-node"><h4>${EA.link(u.id)}${u.kind ? EA.pill('kind', u.kind) : ''}${u.location ? `<span class="muted small">${EA.esc(u.location)}</span>` : ''}${u.headcount ? `<span class="muted small">· ${EA.esc(u.headcount)}</span>` : ''}</h4>` +
+            (u.description ? `<div class="small muted" style="margin-top:4px">${EA.esc(u.description)}</div>` : '') +
+            ownedLine(u.id, 'capability', 'Capabilities') + ownedLine(u.id, 'application', 'Applications') +
+            ownedLine(u.id, 'data-entity', 'Data') + ownedLine(u.id, 'risk', 'Risks') + '</div>' +
+            ((u.children || []).length ? `<ul>${unitTree(u.children)}</ul>` : '') + '</li>').join('');
+    }
+    EA.setText('orgTree', unitTree(unitSource) || '<div class="empty-note">No organization units yet.</div>');
+
+    // ---------- capability × application ----------
+    const rows = [];
+    (function walk(items, depth, group) {
+        items.forEach(item => {
+            if (depth > 0) rows.push({id: item.id, group, indent: depth - 1});
+            walk(item.children || [], depth + 1, depth === 0 ? item.name : group);
+        });
+    })(capSource, 0, '');
+    const appSource = EA.source('applications/applications.json').domains || [];
+    const cols = appSource.flatMap(d => d.applications.map(a => ({id: a.id}))).filter(c => EA.sources(c.id, 'serves', 'capability').length || EA.targets(c.id, 'serves').length);
+    EA.setText('legendTime', EA.legend('time', null, {}) );
+    EA.matrix('supportMatrix', rows, cols, (capId, appId) => {
+        if (!EA.targets(appId, 'serves').includes(capId)) return null;
+        const t = EA.prop(appId, 'time');
+        return {text: (t || '').charAt(0).toUpperCase(), color: EA.color('time', t), title: t};
+    }, {caption: 'Which applications support which level-2 and level-3 capabilities. Cells show the application\'s TIME classification: Tolerate, Invest, Migrate or Eliminate. Empty rows are unsupported capabilities; dense rows suggest functional overlap.'});
+    EA.setText('footer', EA.footer());
+    initTab('capabilities');
+</script>
+</body>
+</html>

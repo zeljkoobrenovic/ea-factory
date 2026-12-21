@@ -1,0 +1,158 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Preliminary (${architecture_name})</title>
+    ${breadcrumbs_style}
+    ${tokens_style}
+    ${tabs_style}
+    ${ea_style}
+    <style>
+        .principle { border-top: 4px solid var(--pill); }
+        .principle .statement { font-size: 15px; color: var(--ink); line-height: 1.5; margin: 8px 0; }
+        .principle h4 { margin: 12px 0 2px; font-size: 12px; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); font-weight: 500; }
+        .principle .used { margin-top: 10px; padding-top: 8px; border-top: 1px dashed var(--line); }
+        .tailoring { display: grid; grid-template-columns: 56px minmax(0, 1fr); gap: 12px; align-items: start; }
+        .tailoring .letter { width: 44px; height: 44px; border-radius: 12px; color: #fff; display: flex; align-items: center; justify-content: center; font-weight: 700; background: var(--layer); }
+        .layer-col h3 { display: flex; align-items: center; gap: 8px; }
+        .layer-col h3 i { width: 14px; height: 14px; border-radius: 4px; display: inline-block; background: var(--layer); }
+        .layer-col .type { display: flex; justify-content: space-between; gap: 8px; padding: 6px 0; border-bottom: 1px dashed var(--line); font-size: 13.5px; }
+    </style>
+</head>
+<body>
+<div class="ea-nav" id="ea-nav"></div>
+<div class="ea-page">
+    <div id="breadcrumbs"></div>
+    <header class="ea-hero" id="hero"></header>
+    <div class="tab">
+        <button class="tablinks" id="tab_principles" onclick="openTab('principles')">Principles</button>
+        <button class="tablinks" id="tab_governance" onclick="openTab('governance')">Governance</button>
+        <button class="tablinks" id="tab_framework" onclick="openTab('framework')">Tailored ADM</button>
+        <button class="tablinks" id="tab_metamodel" onclick="openTab('metamodel')">Metamodel</button>
+    </div>
+    <div class="tabcontent" id="tab_content_principles">
+        <p class="lead">Architecture principles are enduring rules that guide every decision in the cycle. Each carries a rationale and the implications teams accept by adopting it; decisions and dispensations reference them.</p>
+        <div class="toolbar" id="principleFilter"></div>
+        <div id="principles"></div>
+    </div>
+    <div class="tabcontent" id="tab_content_governance">
+        <div id="bodies" class="grid" style="--min: 360px"></div>
+        <div class="section-title">Compliance levels</div>
+        <div id="levels"></div>
+        <div class="section-title">Architecture review points</div>
+        <div id="reviews"></div>
+        <div class="section-title">Architecture repository</div>
+        <div id="repo"></div>
+    </div>
+    <div class="tabcontent" id="tab_content_framework">
+        <p class="lead">How this organization tailors each phase of the TOGAF Architecture Development Method: the approach, depth and artifacts produced.</p>
+        <div id="tailoring" class="grid" style="--min: 420px"></div>
+    </div>
+    <div class="tabcontent" id="tab_content_metamodel">
+        <p class="lead">The content metamodel shared by every architecture built with this toolkit. Element counts are for this architecture.</p>
+        <div id="metamodelLayers" class="grid" style="--min: 260px"></div>
+        <div class="section-title">Relationship types</div>
+        <div id="relationTypes"></div>
+    </div>
+    <div id="footer"></div>
+</div>
+<script src="../repository.js"></script>
+${breadcrumbs_script}
+${tabs_script}
+${ea_script}
+<script>
+    EA.renderNav('preliminary');
+    const governance = EA.source('preliminary/governance.json');
+    const principles = EA.ofType('principle');
+    EA.setText('hero', EA.hero({section: 'preliminary', title: 'Preliminary', stats: [
+        [principles.length, 'principles'], [EA.ofType('governance-body').length, 'governance bodies'], [EA.ofType('decision').length, 'decisions']]}));
+
+    // ---------- principles ----------
+    const domains = EA.mm.vocabularies.principleDomain;
+    let activeDomain = 'all';
+    function drawPrinciples() {
+        const list = principles.filter(p => activeDomain === 'all' || p.props.domain === activeDomain);
+        EA.setText('principles', domains.filter(d => activeDomain === 'all' || d === activeDomain).map(domain => {
+            const items = list.filter(p => p.props.domain === domain);
+            if (!items.length) return '';
+            return `<div class="section-title">${EA.esc(domain)} principles</div><div class="grid" style="--min: 380px">` + items.map(p => {
+                const decisions = EA.sources(p.id, 'applies');
+                const waived = EA.sources(p.id, 'waives');
+                return `<div class="card principle" style="--pill:${EA.color('principleDomain', domain)}">` +
+                    `<div>${EA.pill('principleDomain', domain)}</div><h3 style="margin-top:8px">${EA.link(p.id)}</h3>` +
+                    `<div class="statement">${EA.esc(p.props.statement)}</div>` +
+                    (p.props.rationale ? `<h4>Rationale</h4><p>${EA.esc(p.props.rationale)}</p>` : '') +
+                    ((p.props.implications || []).length ? `<h4>Implications</h4><ul class="plain">${p.props.implications.map(i => `<li>${EA.esc(i)}</li>`).join('')}</ul>` : '') +
+                    (decisions.length || waived.length ? `<div class="used">${decisions.length ? `<div class="small muted">Applied in</div>${EA.chips(decisions)}` : ''}${waived.length ? `<div class="small muted">Waived by</div>${EA.chips(waived)}` : ''}</div>` : '') +
+                    '</div>';
+            }).join('') + '</div>';
+        }).join('') || '<div class="empty-note">No principles yet. Author <code>preliminary/principles.json</code>.</div>');
+    }
+    EA.setText('principleFilter', '<div class="segmented" id="domainSeg">' + ['all', ...domains].map(d =>
+        `<button data-d="${d}" class="${d === 'all' ? 'on' : ''}">${EA.esc(d)} ${d === 'all' ? principles.length : principles.filter(p => p.props.domain === d).length}</button>`).join('') + '</div>');
+    document.getElementById('domainSeg').addEventListener('click', event => {
+        const button = event.target.closest('button');
+        if (!button) return;
+        activeDomain = button.dataset.d;
+        document.querySelectorAll('#domainSeg button').forEach(b => b.classList.toggle('on', b === button));
+        drawPrinciples();
+    });
+    drawPrinciples();
+
+    // ---------- governance ----------
+    EA.setText('bodies', EA.ofType('governance-body').map(body => {
+        const members = EA.sources(body.id, 'member-of');
+        const chair = EA.rels(body.id, {dir: 'in', type: 'member-of'}).filter(r => r.rel.note === 'chair').map(r => r.other);
+        const governed = EA.targets(body.id, 'governs');
+        return `<div class="card"><h3>${EA.link(body.id)}</h3>` +
+            `<p>${EA.esc(body.props.purpose || body.description)}</p>` +
+            `<dl class="kv">${body.props.cadence ? `<dt>Cadence</dt><dd>${EA.esc(body.props.cadence)}</dd>` : ''}` +
+            (chair.length ? `<dt>Chair</dt><dd>${EA.chips(chair)}</dd>` : '') +
+            `<dt>Members</dt><dd>${EA.chips(members.filter(m => !chair.includes(m)))}</dd>` +
+            ((body.props.decisionRights || []).length ? `<dt>Decision rights</dt><dd><ul class="plain" style="margin:0">${body.props.decisionRights.map(d => `<li>${EA.esc(d)}</li>`).join('')}</ul></dd>` : '') +
+            (governed.length ? `<dt>Decisions &amp; dispensations</dt><dd>${EA.chips(governed)}</dd>` : '') + '</dl></div>';
+    }).join('') || '<div class="empty-note">No governance bodies yet.</div>');
+    const compliance = governance.compliance || {};
+    EA.table('levels', [{label: 'Level', value: r => r.name, width: '220px'}, {label: 'Meaning', value: r => r.description || ''}], compliance.levels || [], {search: false});
+    EA.table('reviews', [{label: 'Review point', value: r => r.name, width: '260px'}, {label: 'When', value: r => r.when || ''},
+        {label: 'Body', value: r => (EA.el(r.bodyId) || {}).name || '', html: r => r.bodyId ? EA.chip(r.bodyId) : ''}], compliance.reviewPoints || [], {search: false});
+    const repo = governance.repository || {};
+    EA.setText('repo', `<div class="card"><p>${EA.esc(repo.description || 'Not described.')}</p>${(repo.tools || []).length ? `<p class="small muted">Tools: ${repo.tools.map(EA.esc).join(' · ')}</p>` : ''}</div>`);
+
+    // ---------- tailored ADM ----------
+    const tailoring = Object.fromEntries((governance.admTailoring || []).map(t => [t.phaseId, t]));
+    EA.setText('tailoring', EA.mm.phases.map(phase => {
+        const t = tailoring[phase.id] || {};
+        return `<div class="card tailoring" style="--layer:${EA.sectionColor(phase.section)}"><div class="letter">${EA.esc(phase.letter)}</div><div>` +
+            `<h3><a class="el-link" href="../${EA.sections[phase.section].file}">${EA.esc(phase.name)}</a></h3>` +
+            `<p>${EA.esc(t.approach || phase.purpose)}</p>` + (t.depth ? `<p class="small"><b>Depth:</b> ${EA.esc(t.depth)}</p>` : '') +
+            `<p class="small muted">${EA.esc((t.artifacts && t.artifacts.length ? t.artifacts : phase.deliverables).join(' · '))}</p>` +
+            (t.approach ? '' : '<p class="small muted"><i>Default TOGAF purpose; no tailoring recorded.</i></p>') + '</div></div>';
+    }).join(''));
+
+    // ---------- metamodel ----------
+    EA.setText('metamodelLayers', EA.mm.layers.map(layer => {
+        const types = EA.mm.elementTypes.filter(t => t.layer === layer.id);
+        return `<div class="card layer-col" style="--layer:${layer.color}"><h3><i></i>${EA.esc(layer.name)}</h3>` +
+            types.map(t => `<div class="type"><a class="el-link" href="../${EA.sections[t.section].file}#${t.tab}">${EA.esc(t.plural)}</a><span class="muted">${EA.ofType(t.id).length}</span></div>`).join('') + '</div>';
+    }).join(''));
+    const relationCounts = {};
+    EA.R.relations.forEach(r => relationCounts[r.type] = (relationCounts[r.type] || 0) + 1);
+    const examples = {};
+    EA.R.relations.forEach(r => {
+        const key = r.type;
+        const pair = EA.el(r.source).type + ' → ' + EA.el(r.target).type;
+        (examples[key] = examples[key] || new Set()).add(pair);
+    });
+    EA.table('relationTypes', [
+        {label: 'Relation', value: r => r.label, html: r => `<b>${EA.esc(r.label)}</b>`},
+        {label: 'Inverse', value: r => r.inverse},
+        {label: 'Used between', value: r => [...(examples[r.id] || [])].join(', ')},
+        {label: 'Count', value: r => relationCounts[r.id] || 0},
+    ], EA.mm.relationTypes, {noun: 'relation types', sortIndex: 3});
+    EA.setText('footer', EA.footer());
+    initTab('principles');
+</script>
+</body>
+</html>

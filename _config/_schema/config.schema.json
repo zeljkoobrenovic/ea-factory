@@ -1,0 +1,64 @@
+{
+  "$comment": "start/config.json - architecture identity and planning horizon",
+  "type": "object",
+  "required": [
+    "id",
+    "name",
+    "description"
+  ],
+  "properties": {
+    "id": {
+      "type": "string",
+      "pattern": "^[a-z0-9][a-z0-9-]*$"
+    },
+    "name": {
+      "type": "string"
+    },
+    "description": {
+      "type": "string"
+    },
+    "organization": {
+      "type": "object",
+      "required": [],
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "industry": {
+          "type": "string"
+        },
+        "headquarters": {
+          "type": "string"
+        },
+        "website": {
+          "type": "string"
+        },
+        "size": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": false
+    },
+    "version": {
+      "type": "string"
+    },
+    "status": {
+      "type": "string"
+    },
+    "baselineDate": {
+      "type": "string",
+      "pattern": "^(\\d{4}-\\d{2}(-\\d{2})?)?$"
+    },
+    "targetDate": {
+      "type": "string",
+      "pattern": "^(\\d{4}-\\d{2}(-\\d{2})?)?$"
+    },
+    "disclaimer": {
+      "type": "string"
+    },
+    "logo": {
+      "type": "string"
+    }
+  },
+  "additionalProperties": false
+}

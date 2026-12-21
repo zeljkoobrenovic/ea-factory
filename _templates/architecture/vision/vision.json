@@ -1,0 +1,14 @@
+{
+  "statement": "",
+  "summary": "",
+  "scope": {
+    "timeHorizon": "",
+    "inScope": [],
+    "outOfScope": [],
+    "constraints": [],
+    "assumptions": []
+  },
+  "drivers": [],
+  "goals": [],
+  "objectives": []
+}

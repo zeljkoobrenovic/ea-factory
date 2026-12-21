@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Data Architecture (${architecture_name})</title>
+    ${breadcrumbs_style}
+    ${tokens_style}
+    ${tabs_style}
+    ${ea_style}
+    <style>
+        .area { border: 1px solid var(--group-border); border-radius: var(--radius); padding: 12px 14px; margin-bottom: 14px; background: var(--surface); }
+        .area > header { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin-bottom: 8px; }
+        .area > header a { font-size: 17px; font-weight: 700; }
+        .entities { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 10px; }
+        .entity { background: #fff; border: 1px solid var(--line); border-top: 4px solid var(--pill); border-radius: 10px; padding: 10px 12px; }
+        .entity h4 { margin: 0 0 4px; font-size: 14.5px; display: flex; justify-content: space-between; gap: 8px; }
+        .entity p { margin: 4px 0; font-size: 12.5px; color: var(--ink-soft); line-height: 1.4; }
+        .entity .attrs { font-family: ui-monospace, Menlo, monospace; font-size: 11px; color: var(--muted); }
+        .entity .sor { font-size: 12px; margin-top: 6px; }
+        .pd { font-size: 10.5px; padding: 1px 6px; border-radius: 999px; background: #fee2e2; color: #991b1b; border: 1px solid #fecaca; }
+        .class-bars { display: grid; grid-template-columns: 140px minmax(0, 1fr) 40px; gap: 6px 10px; align-items: center; font-size: 13px; max-width: 720px; }
+        .class-bars .bar { height: 14px; border-radius: 999px; }
+        .crud-legend b { font-family: ui-monospace, Menlo, monospace; }
+    </style>
+</head>
+<body>
+<div class="ea-nav" id="ea-nav"></div>
+<div class="ea-page">
+    <div id="breadcrumbs"></div>
+    <header class="ea-hero" id="hero"></header>
+    <div class="tab">
+        <button class="tablinks" id="tab_entities" onclick="openTab('entities')">Data Entities</button>
+        <button class="tablinks" id="tab_crud" onclick="openTab('crud')">Application × Data (CRUD)</button>
+        <button class="tablinks" id="tab_relationships" onclick="openTab('relationships')">Conceptual Model</button>
+        <button class="tablinks" id="tab_governance" onclick="openTab('governance')">Classification &amp; Ownership</button>
+    </div>
+    <div class="tabcontent" id="tab_content_entities">
+        <div class="toolbar"><input type="search" id="entityFilter" placeholder="Filter entities..."></div>
+        <div id="classLegend"></div>
+        <div id="areas"></div>
+    </div>
+    <div class="tabcontent" id="tab_content_crud">
+        <p class="lead crud-legend">Which applications <b>C</b>reate, <b>R</b>ead, <b>U</b>pdate or <b>D</b>elete each entity. The system of record is marked with a dark cell; more than one creating application often signals a mastering problem.</p>
+        <div id="crud"></div>
+    </div>
+    <div class="tabcontent" id="tab_content_relationships">
+        <p class="lead">Relationships between business data entities, with cardinality, and the interfaces that carry each entity between applications.</p>
+        <div id="relationships"></div>
+    </div>
+    <div class="tabcontent" id="tab_content_governance">
+        <div class="section-title" style="margin-top:0">Entities by classification</div>
+        <div id="classBars"></div>
+        <div class="section-title">Ownership and stewardship</div>
+        <div id="ownership"></div>
+    </div>
+    <div id="footer"></div>
+</div>
+<script src="../repository.js"></script>
+${breadcrumbs_script}
+${tabs_script}
+${ea_script}
+<script>
+    EA.renderNav('data');
+    const entities = EA.ofType('data-entity');
+    const areas = EA.source('data/data-entities.json').subjectAreas || [];
+    const personal = entities.filter(e => e.props.personalData).length;
+    const sorOf = id => EA.sources(id, 'masters');
+    EA.setText('hero', EA.hero({section: 'data', title: 'Data Architecture', stats: [
+        [areas.length, 'subject areas'], [entities.length, 'entities'], [personal, 'with personal data'], [entities.filter(e => !sorOf(e.id).length).length, 'without system of record']]}));
+    EA.setText('classLegend', EA.legend('classification'));
+
+    function drawAreas(query) {
+        const q = (query || '').toLowerCase();
+        EA.setText('areas', areas.map(area => {
+            const list = (area.entities || []).filter(e => !q || (e.name + ' ' + (e.description || '') + ' ' + (e.keyAttributes || []).join(' ')).toLowerCase().includes(q));
+            if (!list.length) return '';
+            return `<section class="area"><header>${EA.mediaIcon(area.id)}<a href="${EA.url(area.id)}">${EA.esc(area.name)}</a><span class="muted small">${EA.esc(area.description || '')}</span>${area.ownerId ? `<span class="small">${EA.chip(area.ownerId)}</span>` : ''}</header>` +
+                `<div class="entities">${list.map(e => `<div class="entity" style="--pill:${EA.color('classification', e.classification)}">` +
+                    `<h4>${EA.link(e.id)}<span>${e.personalData ? '<span class="pd">personal</span> ' : ''}${EA.pill('classification', e.classification)}</span></h4>` +
+                    `<p>${EA.esc(e.description || '')}</p>` +
+                    ((e.keyAttributes || []).length ? `<div class="attrs">${e.keyAttributes.map(EA.esc).join(' · ')}</div>` : '') +
+                    `<div class="sor"><span class="muted">System of record:</span> ${sorOf(e.id).length ? EA.chips(sorOf(e.id)) : '<span class="pill" style="--pill:#dc2626">none</span>'}</div>` +
+                    `<div class="sor"><span class="muted">Used by ${EA.sources(e.id, 'accesses').length} applications · carried by ${EA.sources(e.id, 'carries').length} interfaces</span></div>` +
+                    '</div>').join('')}</div></section>`;
+        }).join('') || '<div class="empty-note">No entities match.</div>');
+    }
+    document.getElementById('entityFilter').addEventListener('input', event => drawAreas(event.target.value));
+    drawAreas('');
+
+    // ---------- CRUD ----------
+    const rows = areas.flatMap(area => (area.entities || []).map(e => ({id: e.id, group: area.name})));
+    const appSource = EA.source('applications/applications.json').domains || [];
+    const cols = appSource.flatMap(d => d.applications.map(a => ({id: a.id}))).filter(c => EA.targets(c.id, 'accesses').length);
+    EA.matrix('crud', rows, cols, (entityId, appId) => {
+        const rel = EA.rels(appId, {type: 'accesses'}).find(r => r.other === entityId);
+        if (!rel) return null;
+        const master = sorOf(entityId).includes(appId);
+        const mode = rel.rel.note || 'R';
+        return {text: mode, color: master ? '#134e4a' : mode.includes('C') || mode.includes('U') ? '#0f766e' : '#5eead4', title: (master ? 'system of record, ' : '') + mode};
+    });
+
+    // ---------- relationships ----------
+    const relRows = EA.R.relations.filter(r => r.type === 'associated');
+    EA.table('relationships', [
+        {label: 'Entity', value: r => EA.el(r.source).name, html: r => EA.chip(r.source)},
+        {label: 'Relationship', value: r => r.note || 'associated with'},
+        {label: 'Related entity', value: r => EA.el(r.target).name, html: r => EA.chip(r.target)},
+        {label: 'Subject areas', value: r => EA.el(r.source).group + ' / ' + EA.el(r.target).group},
+        {label: 'Carried by interfaces', value: r => EA.sources(r.source, 'carries').length, html: r => EA.chips(EA.sources(r.source, 'carries').slice(0, 6))},
+    ], relRows, {noun: 'relationships'});
+
+    // ---------- governance ----------
+    const classes = EA.mm.vocabularies.classification;
+    const max = Math.max(1, ...classes.map(c => entities.filter(e => e.props.classification === c).length));
+    EA.setText('classBars', '<div class="class-bars">' + classes.map(c => {
+        const n = entities.filter(e => e.props.classification === c).length;
+        const p = entities.filter(e => e.props.classification === c && e.props.personalData).length;
+        return `<span>${EA.pill('classification', c)}</span><div class="bar" style="width:${n / max * 100}%;background:${EA.color('classification', c)}" title="${p} with personal data"></div><b>${n}</b>`;
+    }).join('') + '</div>');
+    EA.table('ownership', [
+        {label: 'Entity', value: e => e.name, html: e => EA.link(e.id)},
+        {label: 'Subject area', value: e => e.group},
+        {label: 'Classification', value: e => classes.indexOf(e.props.classification), html: e => EA.pill('classification', e.props.classification)},
+        {label: 'Personal', value: e => e.props.personalData ? 'yes' : 'no'},
+        {label: 'Owner', value: e => (EA.el(e.props.ownerId) || {}).name || '', html: e => e.props.ownerId ? EA.chip(e.props.ownerId) : '<span class="muted">unassigned</span>'},
+        {label: 'System of record', value: e => sorOf(e.id).map(a => EA.el(a).name).join(', '), html: e => EA.chips(sorOf(e.id))},
+        {label: 'Retention', value: e => e.props.retention || ''},
+    ], entities, {noun: 'entities'});
+    EA.setText('footer', EA.footer());
+    initTab('entities');
+</script>
+</body>
+</html>

@@ -1,0 +1,139 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Architecture Vision (${architecture_name})</title>
+    ${breadcrumbs_style}
+    ${tokens_style}
+    ${tabs_style}
+    ${ea_style}
+    <style>
+        .vision-statement { font-size: 24px; line-height: 1.4; max-width: 1050px; margin: 6px 0 14px; border-left: 5px solid #7c3aed; padding: 4px 0 4px 18px; }
+        .scope-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 14px; }
+        .scope-grid h3 { font-size: 14px; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); font-weight: 500; }
+        .motivation { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; position: relative; }
+        @media (max-width: 1000px) { .motivation { grid-template-columns: 1fr; } }
+        .motivation h3 { margin: 0 0 8px; font-size: 13px; text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); font-weight: 500; }
+        .m-card { background: #fff; border: 1px solid var(--group-border); border-left: 4px solid #7c3aed; border-radius: 10px; padding: 10px 12px; margin-bottom: 10px; transition: opacity 0.15s, box-shadow 0.15s; cursor: default; }
+        .m-card h4 { margin: 0 0 4px; font-size: 14.5px; }
+        .m-card p { margin: 4px 0 0; font-size: 12.5px; color: var(--ink-soft); line-height: 1.45; }
+        .motivation.focus .m-card { opacity: 0.25; }
+        .motivation.focus .m-card.lit { opacity: 1; box-shadow: var(--shadow-hover); }
+        .pi-grid { position: relative; display: grid; grid-template-columns: 1fr 1fr; grid-template-rows: 1fr 1fr; gap: 6px; height: 560px; margin-left: 34px; margin-bottom: 30px; }
+        .pi-cell { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 10px; overflow: auto; }
+        .pi-cell .q { font-size: 11px; text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); margin-bottom: 6px; }
+        .pi-cell.key { background: #f5f3ff; border-color: #ddd6fe; }
+        .axis-y { position: absolute; left: -34px; top: 50%; transform: rotate(-90deg) translateX(-50%); transform-origin: left top; font-size: 12px; color: var(--muted); white-space: nowrap; }
+        .axis-x { position: absolute; bottom: -24px; left: 50%; transform: translateX(-50%); font-size: 12px; color: var(--muted); }
+        .progress { height: 8px; border-radius: 999px; background: var(--surface-muted); overflow: hidden; min-width: 80px; }
+        .progress div { height: 100%; background: #7c3aed; }
+    </style>
+</head>
+<body>
+<div class="ea-nav" id="ea-nav"></div>
+<div class="ea-page">
+    <div id="breadcrumbs"></div>
+    <header class="ea-hero" id="hero"></header>
+    <div class="tab">
+        <button class="tablinks" id="tab_vision" onclick="openTab('vision')">Vision &amp; Scope</button>
+        <button class="tablinks" id="tab_motivation" onclick="openTab('motivation')">Drivers &amp; Goals</button>
+        <button class="tablinks" id="tab_objectives" onclick="openTab('objectives')">Objectives</button>
+        <button class="tablinks" id="tab_stakeholders" onclick="openTab('stakeholders')">Stakeholders</button>
+    </div>
+    <div class="tabcontent" id="tab_content_vision"><div id="visionContent"></div></div>
+    <div class="tabcontent" id="tab_content_motivation">
+        <p class="lead">Drivers motivate goals; objectives make goals measurable. Hover a card to trace its chain; select a name to open its element page with every relationship.</p>
+        <div class="motivation" id="motivation">
+            <div><h3>Drivers</h3><div id="drivers"></div></div>
+            <div><h3>Goals</h3><div id="goals"></div></div>
+            <div><h3>Objectives</h3><div id="objectivesCol"></div></div>
+        </div>
+    </div>
+    <div class="tabcontent" id="tab_content_objectives">
+        <p class="lead">Measurable objectives with their baseline, target and the work packages expected to move them.</p>
+        <div id="objectives"></div>
+    </div>
+    <div class="tabcontent" id="tab_content_stakeholders">
+        <p class="lead">Stakeholder map by power and interest. Manage closely the stakeholders in the upper right; their concerns shape the viewpoints each phase must answer.</p>
+        <div class="pi-grid" id="piGrid"></div>
+        <div id="stakeholders"></div>
+    </div>
+    <div id="footer"></div>
+</div>
+<script src="../repository.js"></script>
+${breadcrumbs_script}
+${tabs_script}
+${ea_script}
+<script>
+    EA.renderNav('vision');
+    const vision = EA.source('vision/vision.json');
+    const drivers = EA.ofType('driver'), goals = EA.ofType('goal'), objectives = EA.ofType('objective'), stakeholders = EA.ofType('stakeholder');
+    EA.setText('hero', EA.hero({section: 'vision', title: 'Architecture Vision', stats: [
+        [drivers.length, 'drivers'], [goals.length, 'goals'], [objectives.length, 'objectives'], [stakeholders.length, 'stakeholders']]}));
+
+    const scope = vision.scope || {};
+    const list = (title, items) => `<div class="card"><h3>${title}</h3>${(items || []).length ? `<ul class="plain">${items.map(i => `<li>${EA.esc(i)}</li>`).join('')}</ul>` : '<p class="muted">None recorded.</p>'}</div>`;
+    EA.setText('visionContent', (vision.statement ? `<p class="vision-statement">${EA.esc(vision.statement)}</p>` : '<div class="empty-note">No vision statement yet.</div>') +
+        (vision.summary ? `<p class="lead">${EA.esc(vision.summary)}</p>` : '') +
+        (scope.timeHorizon ? `<p class="small"><b>Time horizon:</b> ${EA.esc(scope.timeHorizon)}</p>` : '') +
+        `<div class="scope-grid">${list('In scope', scope.inScope)}${list('Out of scope', scope.outOfScope)}${list('Constraints', scope.constraints)}${list('Assumptions', scope.assumptions)}</div>`);
+
+    // ---------- motivation chain ----------
+    const card = (e, extra) => `<div class="m-card" data-id="${e.id}"><h4>${EA.link(e.id)}</h4>${extra || ''}<p>${EA.esc(e.description || '')}</p></div>`;
+    EA.setText('drivers', drivers.map(d => card(d, EA.pill('driverKind', d.props.kind))).join('') || '<div class="empty-note">No drivers.</div>');
+    EA.setText('goals', goals.map(g => card(g)).join('') || '<div class="empty-note">No goals.</div>');
+    EA.setText('objectivesCol', objectives.map(o => card(o, o.props.target ? `<p><b>Target:</b> ${EA.esc(o.props.target)}${o.props.dueDate ? ' by ' + EA.esc(o.props.dueDate) : ''}</p>` : '')).join('') || '<div class="empty-note">No objectives.</div>');
+    function chainOf(id) {
+        const lit = new Set([id]);
+        const type = EA.el(id).type;
+        if (type === 'driver') EA.targets(id, 'motivates').forEach(g => { lit.add(g); EA.sources(g, 'realizes').forEach(o => lit.add(o)); });
+        if (type === 'goal') { EA.sources(id, 'motivates').forEach(d => lit.add(d)); EA.sources(id, 'realizes').forEach(o => lit.add(o)); }
+        if (type === 'objective') EA.targets(id, 'realizes').forEach(g => { lit.add(g); EA.sources(g, 'motivates').forEach(d => lit.add(d)); });
+        return lit;
+    }
+    const motivation = document.getElementById('motivation');
+    motivation.addEventListener('mouseover', event => {
+        const c = event.target.closest('.m-card');
+        if (!c) return;
+        const lit = chainOf(c.dataset.id);
+        motivation.classList.add('focus');
+        motivation.querySelectorAll('.m-card').forEach(m => m.classList.toggle('lit', lit.has(m.dataset.id)));
+    });
+    motivation.addEventListener('mouseleave', () => motivation.classList.remove('focus'));
+
+    // ---------- objectives ----------
+    EA.table('objectives', [
+        {label: 'Objective', value: o => o.name, html: o => EA.link(o.id)},
+        {label: 'Goals', value: o => EA.targets(o.id, 'realizes').length, html: o => EA.chips(EA.targets(o.id, 'realizes'))},
+        {label: 'Measure', value: o => o.props.measure || ''},
+        {label: 'Baseline', value: o => o.props.baseline || ''},
+        {label: 'Target', value: o => o.props.target || '', html: o => `<b>${EA.esc(o.props.target || '')}</b>`},
+        {label: 'Due', value: o => o.props.dueDate || ''},
+        {label: 'Work packages', value: o => EA.sources(o.id, 'contributes-to').length, html: o => EA.chips(EA.sources(o.id, 'contributes-to'))},
+    ], objectives, {noun: 'objectives'});
+
+    // ---------- stakeholders ----------
+    const involved = id => [...new Set([...EA.rels(id), ...EA.rels(id, {dir: 'in'})].map(r => r.other))];
+    const high = v => v === 'high';
+    const quadrants = [
+        {title: 'Keep satisfied', test: s => high(s.props.power) && !high(s.props.interest)},
+        {title: 'Manage closely', key: true, test: s => high(s.props.power) && high(s.props.interest)},
+        {title: 'Monitor', test: s => !high(s.props.power) && !high(s.props.interest)},
+        {title: 'Keep informed', test: s => !high(s.props.power) && high(s.props.interest)},
+    ];
+    EA.setText('piGrid', quadrants.map(q => `<div class="pi-cell${q.key ? ' key' : ''}"><div class="q">${q.title}</div>${stakeholders.filter(q.test).map(s => EA.chip(s.id)).join('')}</div>`).join('') +
+        '<div class="axis-y">Power →</div><div class="axis-x">Interest →</div>');
+    EA.table('stakeholders', [
+        {label: 'Stakeholder', value: s => s.name, html: s => EA.link(s.id)},
+        {label: 'Category', value: s => s.props.category || ''},
+        {label: 'Power', value: s => ['low', 'medium', 'high'].indexOf(s.props.power), html: s => EA.pill('importance', s.props.power)},
+        {label: 'Interest', value: s => ['low', 'medium', 'high'].indexOf(s.props.interest), html: s => EA.pill('importance', s.props.interest)},
+        {label: 'Concerns', value: s => (s.props.concerns || []).join('; '), html: s => `<ul class="plain" style="margin:0">${(s.props.concerns || []).map(c => `<li>${EA.esc(c)}</li>`).join('')}</ul>`},
+        {label: 'Involved in', value: s => involved(s.id).length, html: s => EA.chips(involved(s.id))},
+    ], stakeholders, {noun: 'stakeholders'});
+    EA.setText('footer', EA.footer());
+    initTab('vision');
+</script>
+</body>
+</html>

@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Technology Architecture (${architecture_name})</title>
+    ${breadcrumbs_style}
+    ${tokens_style}
+    ${tabs_style}
+    ${ea_style}
+    <style>
+        .trm { display: flex; flex-direction: column; gap: 10px; }
+        .trm-row { display: grid; grid-template-columns: 230px minmax(0, 1fr); border: 1px solid var(--group-border); border-radius: var(--radius); overflow: hidden; background: #fff; }
+        @media (max-width: 800px) { .trm-row { grid-template-columns: 1fr; } }
+        .trm-row > header { background: #f0fdf4; border-right: 1px solid var(--group-border); padding: 12px 14px; }
+        .trm-row > header h3 { margin: 0 0 4px; font-size: 15px; color: #14532d; }
+        .trm-row > header .trm-icon { width: 40px; height: 40px; display: block; margin-bottom: 6px; }
+        .trm-row > header p { margin: 0; font-size: 12px; color: var(--ink-soft); line-height: 1.4; }
+        .trm-row .comps { padding: 10px; display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 6px; align-content: start; }
+        .comp { display: block; padding: 7px 9px; border-radius: 9px; border: 1px solid var(--line); border-top: 4px solid var(--c); font-size: 12.5px; transition: box-shadow 0.12s; }
+        .comp:hover { box-shadow: var(--shadow-hover); }
+        .comp.has-logo { position: relative; padding-right: 40px; }
+        .comp .logo { position: absolute; right: 8px; top: 8px; width: 30px; height: 24px; }
+        .comp .n { font-weight: 500; }
+        .comp .v { color: var(--muted); font-size: 10.5px; margin-top: 2px; }
+        .comp.retired { opacity: 0.55; }
+        .eos { font-size: 10.5px; color: #b91c1c; }
+        .radar-wrap { display: grid; grid-template-columns: minmax(0, 900px) minmax(260px, 1fr); gap: 20px; align-items: start; }
+        @media (max-width: 1100px) { .radar-wrap { grid-template-columns: 1fr; } }
+        svg.chart { width: 100%; height: auto; background: #fff; border: 1px solid var(--line); border-radius: var(--radius); }
+        svg.chart text { font-family: Ubuntu, Arial, sans-serif; }
+    </style>
+</head>
+<body>
+<div class="ea-nav" id="ea-nav"></div>
+<div class="ea-page">
+    <div id="breadcrumbs"></div>
+    <header class="ea-hero" id="hero"></header>
+    <div class="tab">
+        <button class="tablinks" id="tab_reference-model" onclick="openTab('reference-model')">Reference Model</button>
+        <button class="tablinks" id="tab_standards" onclick="openTab('standards')">Standards Lifecycle</button>
+        <button class="tablinks" id="tab_usage" onclick="openTab('usage')">Application × Technology</button>
+    </div>
+    <div class="tabcontent" id="tab_content_reference-model">
+        <p class="lead">The technology reference model groups platform services into categories. Tiles show each component's standards status, colour-coded; dimmed tiles are retired.</p>
+        <div id="statusLegend"></div>
+        <div class="trm" id="trm"></div>
+    </div>
+    <div class="tabcontent" id="tab_content_standards">
+        <p class="lead">Standards Information Base view. Rings place components by status: emerging (trial), standard (default choice), containment (no new use) and retired (exit). Sectors are reference-model categories.</p>
+        <div class="radar-wrap"><div id="radar"></div><div id="eosList"></div></div>
+        <div class="section-title">Standards register</div>
+        <div id="standards"></div>
+    </div>
+    <div class="tabcontent" id="tab_content_usage">
+        <div id="usage"></div>
+    </div>
+    <div id="footer"></div>
+</div>
+<script src="../repository.js"></script>
+${breadcrumbs_script}
+${tabs_script}
+${ea_script}
+<script>
+    EA.renderNav('technology');
+    const tech = EA.ofType('technology');
+    const categories = EA.source('technology/technology.json').categories || [];
+    const horizon = EA.R.architecture.targetDate || '9999';
+    const eosSoon = t => t.props.endOfSupport && t.props.endOfSupport <= horizon;
+    EA.setText('hero', EA.hero({section: 'technology', title: 'Technology Architecture', stats: [
+        [tech.length, 'components'], [categories.length, 'categories'], [tech.filter(t => t.props.standardStatus === 'standard').length, 'standards'], [tech.filter(eosSoon).length, 'end of support in horizon']]}));
+    EA.setText('statusLegend', EA.legend('standardStatus'));
+
+    EA.setText('trm', categories.map(c => `<section class="trm-row"><header>${EA.mediaIcon(c.id, 'media-icon trm-icon')}<h3>${EA.esc(c.name)}</h3><p>${EA.esc(c.description || '')}</p></header><div class="comps">` +
+        (c.components || []).map(t => `<a class="comp ${EA.esc(t.standardStatus)}${EA.MEDIA.icons[t.id] ? ' has-logo' : ''}" href="${EA.url(t.id)}" style="--c:${EA.color('standardStatus', t.standardStatus)}" title="${EA.esc(t.description || '')}">` +
+            EA.mediaIcon(t.id, 'media-icon logo') +
+            `<div class="n">${EA.esc(t.name)}</div><div class="v">${EA.esc([t.vendor, t.version, t.hosting].filter(Boolean).join(' · '))} · ${EA.sources(t.id, 'uses').length} apps</div>` +
+            (t.endOfSupport ? `<div class="eos">end of support ${EA.esc(t.endOfSupport)}</div>` : '') + '</a>').join('') + '</div></section>').join('') ||
+        '<div class="empty-note">No technology yet. Author <code>technology/technology.json</code>.</div>');
+
+    // ---------- radar ----------
+    (function drawRadar() {
+        const S = 760, W = 980, C = S / 2, CX = W / 2, rings = ['emerging', 'standard', 'containment', 'retired'];
+        const ringR = [0, 95, 190, 270, 340];
+        let s = `<svg class="chart" viewBox="0 0 ${W} ${S}" role="img" aria-label="Technology standards radar">`;
+        [...rings].reverse().forEach((r, i) => {
+            const k = rings.length - i;
+            s += `<circle cx="${CX}" cy="${C}" r="${ringR[k]}" fill="${EA.color('standardStatus', r)}" fill-opacity="${0.05 + i * 0.015}" stroke="#e2e8f0"/>`;
+            s += `<text x="${CX + 4}" y="${C - ringR[k] + 14}" font-size="11" fill="${EA.color('standardStatus', r)}" font-weight="700">${r}</text>`;
+        });
+        const n = Math.max(1, categories.length);
+        categories.forEach((c, ci) => {
+            const a0 = ci / n * Math.PI * 2 - Math.PI / 2, a1 = (ci + 1) / n * Math.PI * 2 - Math.PI / 2;
+            s += `<line x1="${CX}" y1="${C}" x2="${CX + Math.cos(a0) * ringR[4]}" y2="${C + Math.sin(a0) * ringR[4]}" stroke="#e2e8f0"/>`;
+            const am = (a0 + a1) / 2;
+            const lx = CX + Math.cos(am) * (ringR[4] + 6), ly = C + Math.sin(am) * (ringR[4] + 4);
+            s += `<text x="${lx}" y="${ly}" font-size="10.5" fill="#475569" text-anchor="${Math.cos(am) > 0.2 ? 'start' : Math.cos(am) < -0.2 ? 'end' : 'middle'}" dominant-baseline="${Math.sin(am) > 0.2 ? 'hanging' : Math.sin(am) < -0.2 ? 'auto' : 'middle'}">${EA.esc(c.name)}</text>`;
+            rings.forEach((r, ri) => {
+                const items = (c.components || []).filter(t => t.standardStatus === r);
+                items.forEach((t, ti) => {
+                    const f = (ti + 1) / (items.length + 1);
+                    const a = a0 + (a1 - a0) * f;
+                    const rr = ringR[ri] + (ringR[ri + 1] - ringR[ri]) * (0.3 + 0.4 * ((ti % 3) / 2));
+                    s += `<a href="${EA.url(t.id)}"><title>${EA.esc(t.name)} · ${r}</title><circle cx="${(CX + Math.cos(a) * rr).toFixed(1)}" cy="${(C + Math.sin(a) * rr).toFixed(1)}" r="6" fill="${EA.color('standardStatus', r)}" stroke="#fff" stroke-width="1.5"/></a>`;
+                });
+            });
+        });
+        EA.setText('radar', s + '</svg>');
+        const soon = tech.filter(eosSoon).sort((a, b) => a.props.endOfSupport.localeCompare(b.props.endOfSupport));
+        EA.setText('eosList', `<div class="card"><h3>End of support before ${EA.esc(horizon)}</h3>` +
+            (soon.map(t => `<div style="margin:6px 0">${EA.chip(t.id)} <span class="eos">${EA.esc(t.props.endOfSupport)}</span> <span class="small muted">${EA.sources(t.id, 'uses').length} apps</span></div>`).join('') || '<p class="muted">None.</p>') + '</div>');
+    })();
+    EA.table('standards', [
+        {label: 'Component', value: t => t.name, html: t => EA.link(t.id)},
+        {label: 'Category', value: t => t.group},
+        {label: 'Vendor', value: t => t.props.vendor || ''},
+        {label: 'Version', value: t => t.props.version || ''},
+        {label: 'Status', value: t => EA.mm.vocabularies.standardStatus.indexOf(t.props.standardStatus), html: t => EA.pill('standardStatus', t.props.standardStatus)},
+        {label: 'Hosting', value: t => t.props.hosting || '', html: t => EA.pill('hosting', t.props.hosting)},
+        {label: 'End of support', value: t => t.props.endOfSupport || '', html: t => t.props.endOfSupport ? `<span class="${eosSoon(t) ? 'eos' : ''}">${EA.esc(t.props.endOfSupport)}</span>` : ''},
+        {label: 'Used by', value: t => EA.sources(t.id, 'uses').length},
+        {label: 'Replaces / replaced by', value: t => '', html: t => EA.chips([...EA.targets(t.id, 'replaces'), ...EA.sources(t.id, 'replaces')])},
+    ], tech, {noun: 'components', text: t => t.description});
+
+    // ---------- usage matrix ----------
+    const rows = (EA.source('applications/applications.json').domains || []).flatMap(d => d.applications.filter(a => a.lifecycle !== 'retired').map(a => ({id: a.id, group: d.name})));
+    const cols = categories.flatMap(c => (c.components || []).map(t => ({id: t.id}))).filter(c => EA.sources(c.id, 'uses').length);
+    EA.matrix('usage', rows, cols, (appId, techId) => {
+        if (!EA.targets(appId, 'uses').includes(techId)) return null;
+        const status = EA.prop(techId, 'standardStatus');
+        return {text: status.charAt(0).toUpperCase(), color: EA.color('standardStatus', status), title: status};
+    }, {caption: 'Which platforms each live application runs on or uses. Cells are coloured by the component\'s standards status; containment and retired cells mark technical debt the roadmap must address.'});
+    EA.setText('footer', EA.footer());
+    initTab('reference-model');
+</script>
+</body>
+</html>
