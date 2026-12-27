@@ -37,9 +37,9 @@
     <div id="breadcrumbs"></div>
     <header class="ea-hero" id="hero"></header>
     <div class="tab">
-        <button class="tablinks" id="tab_reference-model" onclick="openTab('reference-model')">Reference Model</button>
-        <button class="tablinks" id="tab_standards" onclick="openTab('standards')">Standards Lifecycle</button>
-        <button class="tablinks" id="tab_usage" onclick="openTab('usage')">Application × Technology</button>
+        <button class="tablinks" id="tab_reference-model" data-needs="technology" onclick="openTab('reference-model')">Reference Model</button>
+        <button class="tablinks" id="tab_standards" data-needs="technology" onclick="openTab('standards')">Standards Lifecycle</button>
+        <button class="tablinks" id="tab_usage" data-needs="application technology" onclick="openTab('usage')">Application × Technology</button>
     </div>
     <div class="tabcontent" id="tab_content_reference-model">
         <p class="lead">The technology reference model groups platform services into categories. Tiles show each component's standards status, colour-coded; dimmed tiles are retired.</p>

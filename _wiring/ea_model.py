@@ -16,7 +16,7 @@ DEFAULT_METAMODEL = TOOLKIT_ROOT / '_config/_shared/ea-metamodel.json'
 ID_PATTERN = re.compile(r'^[a-z0-9][a-z0-9-]*$')
 DATE_PATTERN = re.compile(r'^\d{4}-(0[1-9]|1[0-2])(-(0[1-9]|[12]\d|3[01]))?$')
 
-# Source files in ADM order. Required files must exist (the scaffold creates them).
+# Source files in ADM order. Only the core must exist; an absent file is a part not modelled.
 ARTIFACTS = (
     'start/config.json',
     'preliminary/principles.json',
@@ -34,6 +34,16 @@ ARTIFACTS = (
     'governance/decisions.json',
     'governance/requirements.json',
     'governance/risks.json',
+)
+
+CORE = (
+    'start/config.json',
+    'vision/vision.json',
+    'business/capabilities.json',
+    'business/organization.json',
+    'data/data-entities.json',
+    'applications/applications.json',
+    'roadmap/roadmap.json',
 )
 
 # Field -> vocabulary name in the metamodel, checked wherever the field appears on an element.
@@ -182,7 +192,8 @@ class Repository:
         for relative in ARTIFACTS:
             path = self.dir / relative
             if not path.is_file():
-                self.error(relative, 'missing required source file')
+                if relative in CORE:
+                    self.error(relative, 'missing required source file')
                 continue
             try:
                 self.sources[relative] = read_json(path)
@@ -190,7 +201,7 @@ class Repository:
                 self.error(relative, f'invalid JSON: {error}')
         if self.errors:
             return self
-        s = self.sources
+        s = {relative: self.sources.get(relative, {}) for relative in ARTIFACTS}
         self.load_preliminary(s['preliminary/principles.json'], s['preliminary/governance.json'])
         self.load_vision(s['vision/vision.json'], s['vision/stakeholders.json'])
         self.load_business(s['business/capabilities.json'], s['business/value-streams.json'],
@@ -347,7 +358,7 @@ class Repository:
             self.refs(element, item, 'changesIds', 'changes', ARCHITECTURE_ELEMENTS, where)
             self.refs(element, item, 'dependsOnIds', 'depends-on', ('work-package',), where)
             self.ref(element, item.get('plateauId'), 'delivers', ('plateau',), where + '.plateauId')
-            self.ref(element, item.get('sponsorId'), 'sponsors', ('stakeholder',), where + '.sponsorId', reverse=True)
+            self.ref(element, item.get('sponsorId'), 'sponsors', ('stakeholder', 'organization-unit'), where + '.sponsorId', reverse=True)
 
     def load_governance(self, decisions, requirements, risks):
         for i, item in enumerate(decisions.get('decisions', [])):
@@ -421,6 +432,21 @@ class Repository:
                 warn(f'{element["type"]} {element_id} has no relationships')
 
     # ---------- output ----------
+
+    def has(self, need):
+        """Whether the model contains an element type, a relation type, or a value at <file>:<field>."""
+        def filled(value):
+            values = value.values() if isinstance(value, dict) else value if isinstance(value, list) else None
+            return bool(value) if values is None else any(filled(v) for v in values)
+
+        if ':' in need:
+            relative, field = need.split(':')
+            return filled(self.sources.get(relative, {}).get(field))
+        if need in self.types:
+            return any(e['type'] == need for e in self.elements.values())
+        if need in self.relation_types:
+            return any(r['type'] == need for r in self.relations)
+        raise ValueError(f'Unknown element or relation type in data-needs: {need}')
 
     def as_payload(self, config):
         return {

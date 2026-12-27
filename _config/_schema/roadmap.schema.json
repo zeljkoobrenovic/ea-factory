@@ -1,11 +1,7 @@
 {
   "$comment": "roadmap/roadmap.json - Phases E/F: plateaus, gaps and work packages",
   "type": "object",
-  "required": [
-    "plateaus",
-    "gaps",
-    "workPackages"
-  ],
+  "required": ["plateaus", "workPackages"],
   "properties": {
     "plateaus": {
       "type": "array",

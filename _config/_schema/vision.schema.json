@@ -1,12 +1,7 @@
 {
   "$comment": "vision/vision.json - Phase A: vision, scope, drivers, goals and objectives",
   "type": "object",
-  "required": [
-    "statement",
-    "drivers",
-    "goals",
-    "objectives"
-  ],
+  "required": ["statement", "objectives"],
   "properties": {
     "statement": {
       "type": "string"
@@ -117,7 +112,6 @@
         "required": [
           "id",
           "name",
-          "goalIds",
           "measure"
         ],
         "properties": {

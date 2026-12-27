@@ -40,10 +40,10 @@
     <div id="breadcrumbs"></div>
     <header class="ea-hero" id="hero"></header>
     <div class="tab">
-        <button class="tablinks" id="tab_roadmap" onclick="openTab('roadmap')">Roadmap</button>
-        <button class="tablinks" id="tab_transitions" onclick="openTab('transitions')">Transition Architectures</button>
-        <button class="tablinks" id="tab_gaps" onclick="openTab('gaps')">Gap Analysis</button>
-        <button class="tablinks" id="tab_work-packages" onclick="openTab('work-packages')">Work Packages</button>
+        <button class="tablinks" id="tab_roadmap" data-needs="work-package" onclick="openTab('roadmap')">Roadmap</button>
+        <button class="tablinks" id="tab_transitions" data-needs="plateau" onclick="openTab('transitions')">Transition Architectures</button>
+        <button class="tablinks" id="tab_gaps" data-needs="gap" onclick="openTab('gaps')">Gap Analysis</button>
+        <button class="tablinks" id="tab_work-packages" data-needs="work-package" onclick="openTab('work-packages')">Work Packages</button>
     </div>
     <div class="tabcontent" id="tab_content_roadmap">
         <p class="lead">Work packages by programme, coloured by status, against the plateaus (transition architectures) they deliver. Hover a bar to show its dependencies.</p>

@@ -36,10 +36,10 @@
     <div id="breadcrumbs"></div>
     <header class="ea-hero" id="hero"></header>
     <div class="tab">
-        <button class="tablinks" id="tab_vision" onclick="openTab('vision')">Vision &amp; Scope</button>
-        <button class="tablinks" id="tab_motivation" onclick="openTab('motivation')">Drivers &amp; Goals</button>
-        <button class="tablinks" id="tab_objectives" onclick="openTab('objectives')">Objectives</button>
-        <button class="tablinks" id="tab_stakeholders" onclick="openTab('stakeholders')">Stakeholders</button>
+        <button class="tablinks" id="tab_vision" data-needs="vision/vision.json:statement|vision/vision.json:scope" onclick="openTab('vision')">Vision &amp; Scope</button>
+        <button class="tablinks" id="tab_motivation" data-needs="driver|goal" onclick="openTab('motivation')">Drivers &amp; Goals</button>
+        <button class="tablinks" id="tab_objectives" data-needs="objective" onclick="openTab('objectives')">Objectives</button>
+        <button class="tablinks" id="tab_stakeholders" data-needs="stakeholder" onclick="openTab('stakeholders')">Stakeholders</button>
     </div>
     <div class="tabcontent" id="tab_content_vision"><div id="visionContent"></div></div>
     <div class="tabcontent" id="tab_content_motivation">
@@ -105,7 +105,7 @@ ${ea_script}
     // ---------- objectives ----------
     EA.table('objectives', [
         {label: 'Objective', value: o => o.name, html: o => EA.link(o.id)},
-        {label: 'Goals', value: o => EA.targets(o.id, 'realizes').length, html: o => EA.chips(EA.targets(o.id, 'realizes'))},
+        {label: 'Goals', about: 'goal', value: o => EA.targets(o.id, 'realizes').length, html: o => EA.chips(EA.targets(o.id, 'realizes'))},
         {label: 'Measure', value: o => o.props.measure || ''},
         {label: 'Baseline', value: o => o.props.baseline || ''},
         {label: 'Target', value: o => o.props.target || '', html: o => `<b>${EA.esc(o.props.target || '')}</b>`},

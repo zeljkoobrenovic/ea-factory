@@ -12,7 +12,7 @@ from urllib.parse import unquote, urlsplit
 TOOLKIT = Path(__file__).resolve().parents[1]
 CLI = TOOLKIT / 'eascapes.py'
 sys.path.insert(0, str(TOOLKIT / '_wiring'))
-from ea_model import load_repository  # noqa: E402
+from ea_model import ARTIFACTS, CORE, load_repository  # noqa: E402
 
 # A small but complete architecture touching every element type and relation family.
 MINI = {
@@ -107,6 +107,7 @@ class ToolkitCLI(unittest.TestCase):
         self.command('new', architecture, '--group', group, '--name', 'Mini Corp')
         root = self.project / '_config/architectures' / group / architecture
         for relative, data in {**MINI, **(overrides or {})}.items():
+            (root / relative).parent.mkdir(exist_ok=True)
             (root / relative).write_text(json.dumps(data, indent=2), encoding='utf-8')
         return root
 
@@ -119,6 +120,48 @@ class ToolkitCLI(unittest.TestCase):
         self.assertTrue((self.project / 'docs/demo/empty/start/index.html').is_file())
         self.assertIn('demo/empty', self.command('list').stdout)
         self.command('new', 'empty', '--group', 'other', ok=False)
+
+    def test_core_scaffold_grows_by_adding_parts(self):
+        self.command('new', 'core', '--group', 'demo')
+        root = self.project / '_config/architectures/demo/core'
+        self.assertEqual({p.relative_to(root).as_posix() for p in root.rglob('*.json')}, set(CORE))
+        for relative in CORE[1:]:
+            (root / relative).write_text(json.dumps(MINI[relative]), encoding='utf-8')
+        # What the core cites must be in the core.
+        vision, roadmap, apps = (json.loads(json.dumps(MINI[name])) for name in (
+            'vision/vision.json', 'roadmap/roadmap.json', 'applications/applications.json'))
+        del vision['drivers'], vision['goals'], vision['objectives'][0]['goalIds'], roadmap['gaps']
+        del roadmap['workPackages'][0]['gapIds'], apps['domains'][0]['applications'][0]['technologyIds']
+        roadmap['workPackages'][0]['sponsorId'] = 'org-hq'
+        for name, value in (('vision/vision.json', vision), ('roadmap/roadmap.json', roadmap), ('applications/applications.json', apps)):
+            (root / name).write_text(json.dumps(value), encoding='utf-8')
+        self.assertIn('0 errors', self.command('validate', 'core', '--strict').stdout)
+        self.command('build', 'core')
+        docs = self.project / 'docs/demo/core'
+        views = lambda: {section: [v['id'] for v in tabs] for section, tabs in json.loads(
+            (docs / 'repository.js').read_text(encoding='utf-8').split('window.EA_REPOSITORY = ', 1)[1].rstrip().rstrip(';'))['views'].items()}
+        self.assertEqual(views(), {
+            'vision': ['vision', 'objectives'], 'business': ['capabilities', 'organization', 'support'],
+            'data': ['entities', 'crud', 'relationships', 'governance'], 'applications': ['landscape', 'time', 'catalogue'],
+            'roadmap': ['roadmap', 'transitions', 'work-packages']})
+        self.assertEqual({p.name for p in docs.iterdir() if p.is_dir()}, {'start', 'elements', *views()})
+        self.assertNotIn('id="tab_gaps"', (docs / 'roadmap/index.html').read_text(encoding='utf-8'))
+
+        self.command('add', 'core', 'principles')
+        self.command('add', 'core', 'principles', ok=False)
+        self.command('add', 'core', 'nonsense', ok=False)
+        (root / 'preliminary/principles.json').write_text(json.dumps(MINI['preliminary/principles.json']), encoding='utf-8')
+        self.command('build', 'core')
+        self.assertEqual(views()['preliminary'], ['principles', 'metamodel'])
+        self.assertTrue((docs / 'preliminary/index.html').is_file())
+        (root / 'business/capabilities.json').unlink()
+        self.assertIn('missing required', self.command('validate', 'core', ok=False).stderr)
+
+    def test_full_scaffold_has_every_part(self):
+        self.command('new', 'all', '--group', 'demo', '--full')
+        root = self.project / '_config/architectures/demo/all'
+        self.assertEqual({p.relative_to(root).as_posix() for p in root.rglob('*.json')}, set(ARTIFACTS))
+        self.command('build', 'all')
 
     def test_populated_architecture_builds_every_page_with_resolvable_links(self):
         root = self.populate()

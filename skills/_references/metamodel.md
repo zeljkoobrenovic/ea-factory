@@ -18,6 +18,19 @@ The pipeline is one-directional: sources + metamodel + templates → `docs/`. Th
 generator writes `repository.js` (every element, relation and source) and one
 page per section plus one page per element. Sections are replaced on rebuild.
 
+## Core and optional parts
+
+Required: `start/config.json`, `vision/vision.json`, `business/capabilities.json`,
+`business/organization.json`, `data/data-entities.json`,
+`applications/applications.json` and `roadmap/roadmap.json`. They hold the seven core
+types: `objective`, `capability`, `organization-unit`, `data-entity`, `application`,
+`work-package`, `plateau`.
+
+Every other file is optional, as are `drivers`, `goals` and `gaps` inside the core
+files. An absent file is a part not modelled: no page, no menu entry, no warning. Add
+one with `python3 eascapes.py add <id> <part>`, where the part is the file name without
+`.json`. References into a part that is absent fail, so leave those fields out.
+
 ## Files by ADM phase
 
 | Phase | File | Elements it defines |
@@ -84,7 +97,7 @@ gap.elementIds                        gap -concerns-> architecture element or re
 work-package.objectiveIds             -contributes-to-> objective
 work-package.gapIds / changesIds      -resolves-> gap, -changes-> architecture element
 work-package.dependsOnIds / plateauId -depends-on-> work-package, -delivers-> plateau
-work-package.sponsorId                stakeholder -sponsors-> work-package
+work-package.sponsorId                stakeholder|organization-unit -sponsors-> work-package
 decision.principleIds / elementIds    -applies-> principle, -affects-> any element
 decision.supersedesId / bodyId        -supersedes-> decision; body -governs-> decision
 dispensation.waivesIds / elementIds   -waives-> principle|decision|technology, -affects-> any

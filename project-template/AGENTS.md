@@ -26,7 +26,8 @@ python3 eascapes.py build my-architecture
 python3 -m http.server 8000 --directory docs
 ```
 
-`new` creates an empty scaffold; it never invents an organization. When an
+`new` creates an empty core scaffold; `add <id> <part>` adds optional parts such as
+`technology` or `risks` when a question needs them. It never invents an organization. When an
 architecture is illustrative, say so in `start/config.json` `disclaimer` and in
 `_architecture/ARCHITECTURE.md`, and keep sourced facts, inferences and inventions
 distinct. Templates use HTML, CSS and vanilla JavaScript; generated pages must

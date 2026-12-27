@@ -45,10 +45,10 @@
     <div id="breadcrumbs"></div>
     <header class="ea-hero" id="hero"></header>
     <div class="tab">
-        <button class="tablinks" id="tab_landscape" onclick="openTab('landscape')">Landscape</button>
-        <button class="tablinks" id="tab_time" onclick="openTab('time')">TIME Assessment</button>
-        <button class="tablinks" id="tab_integrations" onclick="openTab('integrations')">Integrations</button>
-        <button class="tablinks" id="tab_catalogue" onclick="openTab('catalogue')">Catalogue</button>
+        <button class="tablinks" id="tab_landscape" data-needs="application" onclick="openTab('landscape')">Landscape</button>
+        <button class="tablinks" id="tab_time" data-needs="application" onclick="openTab('time')">TIME Assessment</button>
+        <button class="tablinks" id="tab_integrations" data-needs="interface" onclick="openTab('integrations')">Integrations</button>
+        <button class="tablinks" id="tab_catalogue" data-needs="application" onclick="openTab('catalogue')">Catalogue</button>
     </div>
     <div class="tabcontent" id="tab_content_landscape">
         <div class="toolbar"><label>Colour by</label><div class="segmented" id="lens"></div>

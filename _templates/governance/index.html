@@ -29,11 +29,11 @@
     <div id="breadcrumbs"></div>
     <header class="ea-hero" id="hero"></header>
     <div class="tab">
-        <button class="tablinks" id="tab_decisions" onclick="openTab('decisions')">Decisions</button>
-        <button class="tablinks" id="tab_requirements" onclick="openTab('requirements')">Requirements</button>
-        <button class="tablinks" id="tab_risks" onclick="openTab('risks')">Risks</button>
-        <button class="tablinks" id="tab_compliance" onclick="openTab('compliance')">Compliance</button>
-        <button class="tablinks" id="tab_changes" onclick="openTab('changes')">Change Requests</button>
+        <button class="tablinks" id="tab_decisions" data-needs="decision" onclick="openTab('decisions')">Decisions</button>
+        <button class="tablinks" id="tab_requirements" data-needs="requirement" onclick="openTab('requirements')">Requirements</button>
+        <button class="tablinks" id="tab_risks" data-needs="risk" onclick="openTab('risks')">Risks</button>
+        <button class="tablinks" id="tab_compliance" data-needs="dispensation|preliminary/governance.json:compliance" onclick="openTab('compliance')">Compliance</button>
+        <button class="tablinks" id="tab_changes" data-needs="change-request" onclick="openTab('changes')">Change Requests</button>
     </div>
     <div class="tabcontent" id="tab_content_decisions">
         <div class="toolbar"><div class="segmented" id="decisionSeg"></div><input type="search" id="decisionQ" placeholder="Filter decisions..."></div>

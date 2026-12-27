@@ -25,7 +25,7 @@ python3 -m http.server 8000 --directory docs
 ```
 
 `new` creates a data project with a thin `eascapes.py` launcher, `eascapes.json`
-(toolkit path and pinned commit), `AGENTS.md` and an empty, valid scaffold under
+(toolkit path and pinned commit), `AGENTS.md` and an empty, valid core scaffold under
 `_config/architectures/my-group/my-org/`. It does **not** research or invent an
 organization. To author one, ask your coding assistant:
 
@@ -39,6 +39,43 @@ Author _config/architectures/<group>/<id>/, validate it and build the site.
 architectures (an illustrative architecture for the Dutch operator Odido).
 
 ## The model
+
+### Start with the core
+
+`new` creates only the core: seven element types that answer why, what, who, with
+which systems and data, and when.
+
+| Question | Element | Source |
+| --- | --- | --- |
+| Why? | objective | `vision/vision.json` |
+| What must we be able to do? | capability | `business/capabilities.json` |
+| Who owns it? | organization unit | `business/organization.json` |
+| On which information? | data entity (in subject areas) | `data/data-entities.json` |
+| With which systems? | application | `applications/applications.json` |
+| What changes? | work package | `roadmap/roadmap.json` |
+| By when? | plateau | `roadmap/roadmap.json` |
+
+Everything else is optional. Add a part when someone asks a question the core cannot
+answer:
+
+| Add | When the question is |
+| --- | --- |
+| `technology` | What do our systems run on, and what goes out of support? |
+| `interfaces` | What breaks if this system changes? |
+| `value-streams` | Where in the flow to the customer does this matter? |
+| `risks`, `requirements` | What could go wrong, and what must hold? |
+| `decisions`, `principles` | Why did we choose this, and by which rule? |
+| `stakeholders`, `governance` | Who must agree, and who decides? |
+
+```sh
+python3 eascapes.py add my-org technology risks
+```
+
+Drivers and goals (in `vision.json`) and gaps (in `roadmap.json`) are optional too. A
+source file that is absent is a part you have not modelled, and the site shows only
+views that have something in them. `new --full` creates every file at once.
+
+### Every part
 
 Each architecture is one folder, one JSON file per ADM deliverable:
 
@@ -64,7 +101,8 @@ documents every file, reference and check.
 
 ## The website
 
-For each architecture, `build` writes `docs/<group>/<id>/`:
+For each architecture, `build` writes `docs/<group>/<id>/`. A page or view without content is
+left out; in the ADM cycle its phase is grey.
 
 - `start/` — the productscape-style shell: a searchable left sidebar (ADM phases
   with their views, then the repository by element type down to every element), a
@@ -99,7 +137,8 @@ Run from the data project root, or from the toolkit with `--project PATH`.
 
 | Command | Purpose |
 | --- | --- |
-| `new ID --group GROUP [--name --description]` | Create an empty scaffold; refuses duplicate IDs |
+| `new ID --group GROUP [--name --description --full]` | Create an empty core scaffold, or every part with `--full`; refuses duplicate IDs |
+| `add ID PART ...` | Add optional parts, such as `technology` or `risks`, as empty source files |
 | `list` | List registered architectures and their groups |
 | `info` | Locate the toolkit, project, schemas, metamodel and skills |
 | `validate ID` / `validate --all` | JSON, schemas, IDs, references, vocabularies, dates; warnings for modelling gaps |

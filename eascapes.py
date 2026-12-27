@@ -14,10 +14,12 @@ TOOLKIT = Path(__file__).resolve().parent
 sys.path.insert(0, str(TOOLKIT / '_wiring'))
 from architecture_paths import discover_architecture_dirs, resolve_architecture_dir
 import project_paths
-from ea_model import ARTIFACTS, read_json
+from ea_model import ARTIFACTS, CORE, read_json
 
 SECTIONS = ('start', 'preliminary', 'vision', 'business', 'data', 'applications', 'technology', 'roadmap',
             'governance', 'elements')
+# Parts to add to the core when a question needs them: {name: source file}.
+PARTS = {Path(name).stem: name for name in ARTIFACTS if name not in CORE}
 # Groups whose architectures build normally but stay out of the shared site index.
 UNLISTED_GROUPS = frozenset({'hidden'})
 SLUG = re.compile(r'[a-z0-9]+(?:-[a-z0-9]+)*')
@@ -67,7 +69,7 @@ def selected(args):
 def preflight(architectures):
     """Check inputs before generators replace previously built pages."""
     for architecture in architectures:
-        missing = [name for name in ARTIFACTS if not (architecture / name).is_file()]
+        missing = [name for name in CORE if not (architecture / name).is_file()]
         if missing:
             raise ValueError(f'{architecture.name}: missing required sources: {", ".join(missing)}')
         for path in architecture.rglob('*.json'):
@@ -111,7 +113,7 @@ def new_architecture(args):
     init_project(args.project)
     starter = TOOLKIT / '_templates/architecture'
     for source in starter.rglob('*'):
-        if source.is_file():
+        if source.is_file() and (args.full or source.relative_to(starter).as_posix() not in PARTS.values()):
             content = source.read_text(encoding='utf-8')
             for token, replacement in replacements.items():
                 value = json.dumps(replacement)[1:-1] if source.suffix == '.json' else replacement
@@ -121,6 +123,21 @@ def new_architecture(args):
             target.write_text(content, encoding='utf-8')
     print(f'Created {destination}\nThe scaffold has empty collections. '
           'Author it with skills/new-architecture/SKILL.md, phase by phase.')
+    if not args.full:
+        print(f'It is the core. Add a part when a question needs it: python3 eascapes.py add {args.architecture} <part>\n'
+              f'Parts: {", ".join(PARTS)}')
+
+
+def add_parts(args):
+    destination = resolve_architecture_dir(args.architecture, architectures_root(args.project))
+    existing = [part for part in args.parts if (destination / PARTS[part]).exists()]
+    if existing:
+        raise ValueError(f'{args.architecture} already has: {", ".join(existing)}.')
+    for part in dict.fromkeys(args.parts):
+        target = destination / PARTS[part]
+        target.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(TOOLKIT / '_templates/architecture' / PARTS[part], target)
+        print(f'Added {target}')
 
 
 def validate(args):
@@ -233,12 +250,17 @@ def main():
     common = argparse.ArgumentParser(add_help=False)
     common.add_argument('--project', type=Path, help='Data project root (default: current directory).')
 
-    new = commands.add_parser('new', parents=[common], help='Create an empty, buildable architecture scaffold.')
+    new = commands.add_parser('new', parents=[common], help='Create an empty, buildable architecture with the core parts.')
     new.add_argument('architecture')
     new.add_argument('--group', required=True)
     new.add_argument('--name')
     new.add_argument('--description')
+    new.add_argument('--full', action='store_true', help='Include every optional part.')
     new.set_defaults(action=new_architecture)
+    add = commands.add_parser('add', parents=[common], help='Add optional parts to an architecture, as empty source files.')
+    add.add_argument('architecture')
+    add.add_argument('parts', nargs='+', choices=PARTS, metavar='PART', help=', '.join(PARTS))
+    add.set_defaults(action=add_parts)
 
     for command, action in (('build', build), ('validate', validate)):
         sub = commands.add_parser(command, parents=[common])

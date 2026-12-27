@@ -30,10 +30,10 @@
     <div id="breadcrumbs"></div>
     <header class="ea-hero" id="hero"></header>
     <div class="tab">
-        <button class="tablinks" id="tab_entities" onclick="openTab('entities')">Data Entities</button>
-        <button class="tablinks" id="tab_crud" onclick="openTab('crud')">Application × Data (CRUD)</button>
-        <button class="tablinks" id="tab_relationships" onclick="openTab('relationships')">Conceptual Model</button>
-        <button class="tablinks" id="tab_governance" onclick="openTab('governance')">Classification &amp; Ownership</button>
+        <button class="tablinks" id="tab_entities" data-needs="data-entity|subject-area" onclick="openTab('entities')">Data Entities</button>
+        <button class="tablinks" id="tab_crud" data-needs="application data-entity" onclick="openTab('crud')">Application × Data (CRUD)</button>
+        <button class="tablinks" id="tab_relationships" data-needs="associated" onclick="openTab('relationships')">Conceptual Model</button>
+        <button class="tablinks" id="tab_governance" data-needs="data-entity" onclick="openTab('governance')">Classification &amp; Ownership</button>
     </div>
     <div class="tabcontent" id="tab_content_entities">
         <div class="toolbar"><input type="search" id="entityFilter" placeholder="Filter entities..."></div>
@@ -107,7 +107,7 @@ ${ea_script}
         {label: 'Relationship', value: r => r.note || 'associated with'},
         {label: 'Related entity', value: r => EA.el(r.target).name, html: r => EA.chip(r.target)},
         {label: 'Subject areas', value: r => EA.el(r.source).group + ' / ' + EA.el(r.target).group},
-        {label: 'Carried by interfaces', value: r => EA.sources(r.source, 'carries').length, html: r => EA.chips(EA.sources(r.source, 'carries').slice(0, 6))},
+        {label: 'Carried by interfaces', about: 'interface', value: r => EA.sources(r.source, 'carries').length, html: r => EA.chips(EA.sources(r.source, 'carries').slice(0, 6))},
     ], relRows, {noun: 'relationships'});
 
     // ---------- governance ----------

@@ -1,6 +1,6 @@
 ---
 name: new-architecture
-description: "Create and author a complete TOGAF-inspired enterprise architecture with ea-factory, phase by phase through the ADM: principles and governance, vision and stakeholders, business, data, application and technology architecture, gaps, roadmap and governance. Use for a new architecture of an organization from scratch; use the phase skills for narrower edits."
+description: "Create and author a TOGAF-inspired enterprise architecture with ea-factory: first a core of objectives, capabilities, organization, data, applications and roadmap, then only the optional parts the request needs, such as technology, interfaces, principles, risks and decisions. Use for a new architecture of an organization from scratch; use the phase skills for narrower edits."
 ---
 
 # New enterprise architecture
@@ -25,9 +25,33 @@ in `_architecture/ARCHITECTURE.md`, and a one-sentence `disclaimer` plus
 `organization`, `baselineDate` and `targetDate` in `start/config.json`. A passing
 scaffold validation is not evidence of an authored architecture.
 
-## Author in ADM order
+## Author the core first
 
-Read each phase skill when entering its phase.
+`new` creates the core only. Author it before anything else, in this order:
+`organization.json` → `capabilities.json` → `data-entities.json` →
+`applications.json` → `vision.json` (statement and measurable objectives) →
+`roadmap.json` (plateaus, then work packages with objectives and changed elements).
+Validate and build it. This already answers why, what, who, with which systems and
+data, and when.
+
+Then list the questions in the request that the core cannot answer, and add the parts
+that do, with `python3 eascapes.py add my-org <part>`:
+
+| Part | Question it answers |
+|---|---|
+| `technology` | What do systems run on, and what goes out of support? |
+| `interfaces` | What breaks if this system changes? |
+| `value-streams` | Where in the flow to the customer does this matter? |
+| `risks`, `requirements` | What could go wrong, and what must hold? |
+| `decisions`, `principles` | Why was this chosen, and by which rule? |
+| `stakeholders`, `governance` | Who must agree, and who decides? |
+
+Do not add a part to look complete. Use `new --full` only when the user asks for a
+full TOGAF repository.
+
+## Phase by phase
+
+Read each phase skill when entering its phase, and skip the parts not added.
 
 1. **Preliminary** — `define-architecture-capability`: 10–16 principles across
    business, data, application, technology and security; the architecture board and

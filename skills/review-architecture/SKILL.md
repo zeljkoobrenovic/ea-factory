@@ -19,7 +19,10 @@ repo.related('app-x', 'serves')            # outgoing targets of one relation ty
 
 ## Checklist
 
-1. **Traceability** — pick three drivers; follow each through goal → objective →
+Review only the parts that are modelled. A missing optional part is a finding only when
+the request needs it.
+
+1. **Traceability** — pick three drivers (or objectives, without drivers); follow each through goal → objective →
    work package → changed elements → plateau. Breaks are findings.
 2. **Business** — heatmap variety; high-importance, low-maturity capabilities have
    investment and work packages; no leaf capability is unsupported without reason.

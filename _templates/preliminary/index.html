@@ -26,10 +26,10 @@
     <div id="breadcrumbs"></div>
     <header class="ea-hero" id="hero"></header>
     <div class="tab">
-        <button class="tablinks" id="tab_principles" onclick="openTab('principles')">Principles</button>
-        <button class="tablinks" id="tab_governance" onclick="openTab('governance')">Governance</button>
-        <button class="tablinks" id="tab_framework" onclick="openTab('framework')">Tailored ADM</button>
-        <button class="tablinks" id="tab_metamodel" onclick="openTab('metamodel')">Metamodel</button>
+        <button class="tablinks" id="tab_principles" data-needs="principle" onclick="openTab('principles')">Principles</button>
+        <button class="tablinks" id="tab_governance" data-needs="governance-body" onclick="openTab('governance')">Governance</button>
+        <button class="tablinks" id="tab_framework" data-needs="preliminary/governance.json:admTailoring" onclick="openTab('framework')">Tailored ADM</button>
+        <button class="tablinks" id="tab_metamodel" data-needs="principle|governance-body|preliminary/governance.json:admTailoring" onclick="openTab('metamodel')">Metamodel</button>
     </div>
     <div class="tabcontent" id="tab_content_principles">
         <p class="lead">Architecture principles are enduring rules that guide every decision in the cycle. Each carries a rationale and the implications teams accept by adopting it; decisions and dispensations reference them.</p>
@@ -125,7 +125,7 @@ ${ea_script}
     EA.setText('tailoring', EA.mm.phases.map(phase => {
         const t = tailoring[phase.id] || {};
         return `<div class="card tailoring" style="--layer:${EA.sectionColor(phase.section)}"><div class="letter">${EA.esc(phase.letter)}</div><div>` +
-            `<h3><a class="el-link" href="../${EA.sections[phase.section].file}">${EA.esc(phase.name)}</a></h3>` +
+            `<h3>${EA.views(phase.section).length ? `<a class="el-link" href="../${EA.sections[phase.section].file}">${EA.esc(phase.name)}</a>` : EA.esc(phase.name)}</h3>` +
             `<p>${EA.esc(t.approach || phase.purpose)}</p>` + (t.depth ? `<p class="small"><b>Depth:</b> ${EA.esc(t.depth)}</p>` : '') +
             `<p class="small muted">${EA.esc((t.artifacts && t.artifacts.length ? t.artifacts : phase.deliverables).join(' · '))}</p>` +
             (t.approach ? '' : '<p class="small muted"><i>Default TOGAF purpose; no tailoring recorded.</i></p>') + '</div></div>';
@@ -135,7 +135,7 @@ ${ea_script}
     EA.setText('metamodelLayers', EA.mm.layers.map(layer => {
         const types = EA.mm.elementTypes.filter(t => t.layer === layer.id);
         return `<div class="card layer-col" style="--layer:${layer.color}"><h3><i></i>${EA.esc(layer.name)}</h3>` +
-            types.map(t => `<div class="type"><a class="el-link" href="../${EA.sections[t.section].file}#${t.tab}">${EA.esc(t.plural)}</a><span class="muted">${EA.ofType(t.id).length}</span></div>`).join('') + '</div>';
+            types.map(t => `<div class="type">${EA.ofType(t.id).length ? `<a class="el-link" href="../${EA.sections[t.section].file}#${t.tab}">${EA.esc(t.plural)}</a>` : EA.esc(t.plural)}<span class="muted">${EA.ofType(t.id).length}</span></div>`).join('') + '</div>';
     }).join(''));
     const relationCounts = {};
     EA.R.relations.forEach(r => relationCounts[r.type] = (relationCounts[r.type] || 0) + 1);
