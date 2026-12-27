@@ -180,8 +180,10 @@ separate data project, a pinned toolkit, `${placeholder}` HTML templates with sh
 `_imports`, standard-library generators, portable skills and validators. Productscape
 models a product domain from the customer outward (product-centric); EA Factory models
 an enterprise through the ADM phases and a typed architecture repository
-(portfolio-centric). An organisation atlas (see `org-atlas-examples`) reads both
-published sites, links them and checks them against evidence; EA Factory itself
-does not depend on either.
+(portfolio-centric). A unified architecture (see
+[unified-architecture-factory](https://github.com/zeljkoobrenovic/unified-architecture-factory)
+and [unified-architecture-examples](https://github.com/zeljkoobrenovic/unified-architecture-examples))
+reads both published sites, links them and checks them against evidence; EA Factory
+itself does not depend on either.
 
 MIT licensed; see [LICENSE](LICENSE).
