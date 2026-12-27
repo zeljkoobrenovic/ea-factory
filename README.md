@@ -217,7 +217,7 @@ python3 skills/scripts/validate-skills.py
 EA Factory follows the conventions of productscape-factory: JSON sources in a
 separate data project, a pinned toolkit, `${placeholder}` HTML templates with shared
 `_imports`, standard-library generators, portable skills and validators. Productscape
-models a product domain from the customer outward (product-centric); EA Factory models
+models a product domain from the customer outward (customer-centric); EA Factory models
 an enterprise through the ADM phases and a typed architecture repository
 (portfolio-centric). A unified architecture (see
 [unified-architecture-factory](https://github.com/zeljkoobrenovic/unified-architecture-factory)
