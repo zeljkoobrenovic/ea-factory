@@ -42,7 +42,7 @@ import project_paths
 from architecture_paths import resolve_architecture_dir
 from ea_model import load_metamodel, load_repository
 
-DEFAULT_MODEL = 'gemini-3-pro-image-preview'
+DEFAULT_MODEL = 'gemini-nano-banana-3'
 KINDS = ('overview', 'plateaus', 'icons')
 IMAGE_FORMATS = ('png', 'jpg', 'jpeg', 'webp')
 MIME_TO_FORMAT = {'image/png': 'png', 'image/jpeg': 'jpg', 'image/jpg': 'jpg', 'image/webp': 'webp'}
